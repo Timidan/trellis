@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { useLocation } from 'wouter'
-import type { Pair } from './api'
+import { Link, useLocation } from 'wouter'
+import { motion, useReducedMotion } from 'motion/react'
+import type { Call, Pair, Person } from './api'
 import NumberFlow from '@number-flow/react'
 import { Face } from './components'
 import { gapText, lagText } from './format'
@@ -116,6 +117,78 @@ export function GapChart({ pairs, picks }: { pairs: Pair[]; picks: Set<number> }
             <span className="gc-gap">{gapText(h.p.gapPct)}</span>
           </div>
         </div>
+      )}
+    </div>
+  )
+}
+
+const HOUR = 3_600_000
+const STEPS = [2, 5, 10, 20, 50, 100]
+
+/** One call: time after the first call across, entry gap up (worse) and down (better). */
+export function CallPlot({ call, picks }: { call: Call; picks: Set<number> }) {
+  const [box, w] = useWidth<HTMLDivElement>()
+  const [tip, setTip] = useState<Person | null>(null)
+  const reduce = useReducedMotion()
+  const phone = w > 0 && w < 560
+  const F = phone ? 22 : 30
+  const H = phone ? 300 : 380
+  const first = call.first[0]
+  const gaps = call.joined.map(j => Math.abs(j.gapPct ?? 0))
+  const m = STEPS.find(s => s >= Math.max(...gaps, 0.01)) ?? 100
+  const x0 = F / 2 + 2, x1 = w - (phone ? 46 : 64), mid = (H - 18) / 2, half = mid - F / 2 - 4
+  const x = (lag = 0) => x0 + Math.min(lag / (24 * HOUR), 1) * (x1 - x0)
+  const y = (g: number | null | undefined) => mid - ((g ?? 0) / m) * half
+  const fmt = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}%`
+  const order = [...call.joined].sort((a, b) => (a.lagMs ?? 0) - (b.lagMs ?? 0))
+  return (
+    <div className="call-plot" ref={box} style={{ height: H }}>
+      {w > 0 && (
+        <>
+          <svg width={w} height={H} aria-hidden>
+            {[m, m / 2, -m / 2, -m].map(v => (
+              <g key={v} className="gc-tick">
+                <line x1={0} x2={x1} y1={y(v)} y2={y(v)} />
+                <text x={w} y={y(v) + 4} textAnchor="end">{fmt(v)}{v === m ? ' worse' : v === -m ? ' better' : ''}</text>
+              </g>
+            ))}
+            <line className="gc-zero" x1={0} x2={x1} y1={mid} y2={mid} />
+            {[0, 6, 12, 18, 24].map(h => (
+              <text key={h} className="cp-hour" x={x(h * HOUR)} y={H - 2} textAnchor={h ? 'middle' : 'start'}>{h ? `${h}h` : 'Call'}</text>
+            ))}
+            {order.map((j, i) => j.gapPct != null && (
+              <motion.line key={j.eventId} className={`cp-stem ${j.gapPct > 0 ? 'worse' : 'better'}`}
+                x1={x(j.lagMs)} x2={x(j.lagMs)} y1={mid}
+                initial={{ y2: reduce ? y(j.gapPct) : mid }} animate={{ y2: y(j.gapPct) }}
+                transition={reduce ? { duration: 0 } : { type: 'spring', bounce: 0.2, duration: 0.7, delay: 0.15 + i * 0.06 }} />
+            ))}
+          </svg>
+          <span className="cp-zero-label" style={{ top: mid + 4, right: w - x1 }}>{first.name}&apos;s entry</span>
+          <Link href={`/traders/${first.traderId}`} className="cp-face first" style={{ left: x0, top: mid }}
+            onMouseEnter={() => setTip(first)} onMouseLeave={() => setTip(null)}>
+            <Face name={first.name} src={first.avatarUrl} size={F + 4} picked={picks.has(first.traderId)} />
+          </Link>
+          {order.map((j, i) => (
+            <motion.div key={j.eventId} className={`cp-face${j.gapPct == null ? ' unpriced' : ''}`} style={{ left: x(j.lagMs), zIndex: 2 + i }}
+              initial={{ top: reduce ? y(j.gapPct) : mid, opacity: reduce ? 1 : 0 }} animate={{ top: y(j.gapPct), opacity: 1 }}
+              transition={reduce ? { duration: 0 } : { type: 'spring', bounce: 0.2, duration: 0.7, delay: 0.15 + i * 0.06 }}
+              onMouseEnter={() => setTip(j)} onMouseLeave={() => setTip(null)}>
+              <Link href={`/traders/${j.traderId}`} aria-label={`${j.name}, ${lagText(j.lagMs ?? 0)}, ${gapText(j.gapPct)}`}>
+                <Face name={j.name} src={j.avatarUrl} size={F} picked={picks.has(j.traderId)} />
+              </Link>
+            </motion.div>
+          ))}
+          {tip && !phone && (
+            <div className="gc-tip" style={{ left: Math.min(x(tip.lagMs) + 18, w - 260), top: Math.max(0, y(tip === first ? 0 : tip.gapPct) - 30) }}>
+              <Face name={tip.name} src={tip.avatarUrl} size={30} />
+              <div>
+                <strong>{tip.name}</strong>
+                <span>{tip === first ? 'Called it first' : lagText(tip.lagMs ?? 0)}</span>
+                {tip !== first && <span className="gc-gap">{gapText(tip.gapPct)}</span>}
+              </div>
+            </div>
+          )}
+        </>
       )}
     </div>
   )

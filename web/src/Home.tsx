@@ -5,6 +5,7 @@ import { useApi, type Call, type Live, type Pairs } from './api'
 import { AssetMark, Face, Side, Term } from './components'
 import { GapChart } from './Chart'
 import { Backdrop } from './Backdrop'
+import { LogoLoader } from './Logo'
 import { AvatarGroup, TraderCard, Track } from './smooth'
 import { ago, count, day, gapText, pct, usePicks } from './format'
 import { PicksRail } from './Picks'
@@ -87,7 +88,7 @@ export function CallRow({ call, picks }: { call: Call; picks: Set<number> }) {
   )
 }
 
-export const Loading = () => <div className="page"><p className="muted">Loading Centaur data…</p></div>
+export const Loading = () => <div className="page"><LogoLoader label="Loading Centaur data…" /></div>
 export const Failure = ({ message }: { message: string }) => (
   <div className="page"><p className="error">Could not load data: {message}. The last good copy will show once the server has one.</p></div>
 )

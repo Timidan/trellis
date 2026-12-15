@@ -3,41 +3,67 @@ import { fileURLToPath } from 'node:url'
 import { Resvg } from '@resvg/resvg-js'
 import { idOf, pickedSet, ReadError, setIds, thread } from './views.js'
 
-const font = fileURLToPath(new URL('../assets/DejaVuSans.ttf', import.meta.url))
+const fonts = ['SplineSans-Medium.ttf', 'SplineSans-Bold.ttf', 'SplineSansMono-Medium.ttf', 'DejaVuSans.ttf']
+  .map(f => fileURLToPath(new URL(`../assets/${f}`, import.meta.url)))
 const origin = process.env.PUBLIC_ORIGIN ?? `http://localhost:${process.env.PORT ?? 3000}`
 const disclosure = 'Data by Centaur. Informational only, not financial advice.'
-const muted = '#a1a1a1'
+// The site's paper palette.
+const C = { ink: '#17150f', muted: '#645f55', line: '#d9d5cc', blue: '#335af7', long: '#0d7a45', short: '#c8312f', dot: '#5d5850' }
 
 function escape(s: string) {
   return s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;').replaceAll("'", '&#39;')
 }
 
-function text(x: number, y: number, size: number, label: string, color = '#fafafa', width = 1080) {
-  const fit = Math.min(size, Math.floor(width / (0.66 * label.length)))
-  return `<text x="${x}" y="${y}" fill="${color}" font-size="${fit}">${escape(label)}</text>`
+type Opts = { color?: string; width?: number; weight?: number; mono?: boolean; anchor?: 'start' | 'end' | 'middle' }
+function text(x: number, y: number, size: number, label: string, o: Opts = {}) {
+  const fit = Math.min(size, Math.floor((o.width ?? 1080) / ((o.mono ? 0.62 : 0.56) * Math.max(label.length, 1))))
+  return `<text x="${x}" y="${y}" fill="${o.color ?? C.ink}" font-size="${fit}" font-weight="${o.weight ?? 500}"`
+    + ` font-family="${o.mono ? 'Spline Sans Mono' : 'Spline Sans'}, DejaVu Sans" text-anchor="${o.anchor ?? 'start'}">${escape(label)}</text>`
 }
+
+// The site's drifting field, frozen: small blue squares thinning out from the top right corner.
+function field() {
+  let out = ''
+  for (let y = 0; y < 230; y += 7) for (let x = 700; x < 1200; x += 7) {
+    const d = Math.hypot((1200 - x) / 500, y / 230)
+    const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453
+    if (n - Math.floor(n) < 0.9 - d) out += `<rect x="${x}" y="${y}" width="5" height="5" fill="${C.blue}" opacity="0.55"/>`
+  }
+  return out
+}
+
+const HOUR = 3_600_000
+const STEPS = [2, 5, 10, 20, 50, 100]
 
 function threadCard(id: number) {
   const t = thread(id)
   const direction = t.direction === 1 ? 'Long' : 'Short'
   const first = t.first.map(m => m.name).join(' + ')
-  const last = t.joined.at(-1)!
-  const minutes = Math.floor(last.lagMs / 60000)
-  const lag = minutes < 1 ? '<1 min' : minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`
-  const gap = last.gapPct
-  const diff = gap === null ? 'Unavailable' : `${Math.abs(gap).toFixed(2)}%`
-  const label = gap === null || gap === 0 ? 'Entry gap' : gap > 0 ? 'Worse entry' : 'Better entry'
+  const priced = t.joined.filter(j => j.gapPct !== null)
+  const worse = priced.filter(j => (j.gapPct ?? 0) > 0.005).length
+  const summary = `${first} called ${t.symbol} ${direction.toLowerCase()} first. ${t.joined.length} joined within 24h; ${worse} of ${priced.length} got a worse entry.`
+  // Plot: time after the first call across, entry gap up (worse) and down (better), as on the call page.
+  const X0 = 520, X1 = 1040, MID = 380, HALF = 130
+  const m = STEPS.find(s => s >= Math.max(...priced.map(j => Math.abs(j.gapPct ?? 0)), 0.01)) ?? 100
+  const px = (lag: number) => X0 + Math.min(lag / (24 * HOUR), 1) * (X1 - X0)
+  const py = (g: number) => MID - (Math.max(-m, Math.min(m, g)) / m) * HALF
+  const plot = [m, -m].map(v => `<line x1="${X0 - 20}" x2="${X1 + 10}" y1="${py(v)}" y2="${py(v)}" stroke="${C.line}"/>`
+      + text(1140, py(v) + 7, 20, `${v > 0 ? '+' : '−'}${m}% ${v > 0 ? 'worse' : 'better'}`, { color: C.muted, mono: true, anchor: 'end' })).join('')
+    + `<line x1="${X0 - 20}" x2="${X1 + 10}" y1="${MID}" y2="${MID}" stroke="${C.ink}" stroke-width="2"/>`
+    + [0, 6, 12, 18, 24].map(h => text(px(h * HOUR), 560, 20, h ? `${h}h` : 'Call', { color: C.muted, mono: true, anchor: h ? 'middle' : 'start' })).join('')
+    + priced.map(j => `<line x1="${px(j.lagMs)}" x2="${px(j.lagMs)}" y1="${MID}" y2="${py(j.gapPct!)}" stroke="${C.ink}" stroke-opacity="0.45" stroke-width="2"/>`
+      + `<circle cx="${px(j.lagMs)}" cy="${py(j.gapPct!)}" r="10" fill="${C.dot}"/>`).join('')
+    + `<circle cx="${X0}" cy="${MID}" r="13" fill="${C.blue}"/>`
   return {
     path: `/t/${t.id}`, title: `${t.assetName} · ${direction} | Trellis`,
-    description: `${first} → ${last.name}, ${lag} later. ${label} · ${diff}. ${disclosure}`,
-    content: text(60, 174, 76, t.assetName, '#fafafa', 870)
-      + text(960, 172, 49, direction, t.direction === 1 ? '#20e98b' : '#ff6568', 180)
-      + text(60, 264, 26, t.first.length > 1 ? 'Tied first' : 'First', muted)
-      + text(625, 264, 26, t.joined.length > 1 ? `Latest of ${t.joined.length} joins` : 'Joined', muted)
-      + text(60, 328, 50, first, '#fafafa', 510) + text(625, 328, 50, last.name, '#fafafa', 510)
-      + text(60, 425, 26, 'Time between calls', muted) + text(625, 425, 26, label, muted)
-      + text(60, 504, 70, lag) + text(625, 504, 70, diff, '#fafafa', 510),
+    description: `${summary} ${disclosure}`,
+    content: text(60, 178, 64, t.assetName, { weight: 700, width: 700 })
+      + text(60, 228, 30, `${t.symbol} · ${direction}`, { color: t.direction === 1 ? C.long : C.short, weight: 700 })
+      + text(60, 420, 150, String(worse), { weight: 700, mono: true, width: 400 })
+      + text(64, 470, 24, priced.length ? `of ${priced.length} priced joins got a worse` : 'No priced joins yet', { color: C.muted, width: 400 })
+      + (priced.length ? text(64, 502, 24, `entry than ${first}`, { color: C.muted, width: 400 }) : '')
+      + plot,
   }
 }
 
@@ -49,10 +75,9 @@ function setCard(input: string) {
   return {
     path: `/s/${traderIds.join(',')}`, title: `${title} | Trellis`,
     description: `${members.map(m => m.name).join(', ')}. ${disclosure}`,
-    content: text(60, 168, 64, title)
-      + text(60, 224, 30, repeatPct === null ? 'No eligible calls' : `${repeatPct.toFixed(1)}% repeated within 24 hours`, muted)
-      + members.map((m, i) => text(i < columns ? 60 : 625, 306 + 52 * (i % columns), 36,
-        m.name, '#fafafa', 510)).join(''),
+    content: text(60, 178, 58, title, { weight: 700 })
+      + text(60, 230, 30, repeatPct === null ? 'No eligible calls' : `${repeatPct.toFixed(1)}% repeated within 24 hours`, { color: C.muted })
+      + members.map((m, i) => text(i < columns ? 60 : 625, 312 + 52 * (i % columns), 36, m.name, { width: 510 })).join(''),
   }
 }
 
@@ -65,13 +90,16 @@ export function card(kind: string, input: string) {
 type Card = ReturnType<typeof card>
 
 export function png({ content }: Card) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" font-family="DejaVu Sans">
-    <rect width="1200" height="630" fill="#060606"/>
-    <rect x="60" y="42" width="10" height="31" fill="#335af7"/>
-    ${text(86, 70, 32, 'Trellis')}${content}
-    ${text(60, 588, 25, disclosure, muted)}
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">
+    <rect width="1200" height="630" fill="#f3f1ec"/>
+    ${field()}
+    <g transform="translate(60 44) scale(1.5)" fill="none" stroke="${C.ink}" stroke-width="1.8" stroke-linejoin="round">
+      <path d="M12 3 21 12 12 21 3 12Z M7.5 7.5 16.5 16.5 M16.5 7.5 7.5 16.5"/><circle cx="12" cy="3.2" r="2.6" fill="${C.blue}" stroke="none"/>
+    </g>
+    ${text(108, 80, 32, 'Trellis', { weight: 700 })}${content}
+    ${text(60, 600, 20, disclosure, { color: C.muted })}
   </svg>`
-  return new Resvg(svg, { font: { loadSystemFonts: false, fontFiles: [font] } }).render().asPng()
+  return new Resvg(svg, { font: { loadSystemFonts: false, fontFiles: fonts, defaultFontFamily: 'Spline Sans' } }).render().asPng()
 }
 
 export function indexPage() {

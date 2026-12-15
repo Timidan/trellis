@@ -1,10 +1,12 @@
 import { Link } from 'wouter'
 import { ArrowSquareOut, XLogo } from '@phosphor-icons/react'
 import { useApi, type Call, type TraderCall, type TraderRecord } from './api'
-import { AssetMark, CallLine, CallLineVertical, Face, Notice, Platform, PostLink, Side, Term } from './components'
+import { AssetMark, Face, Notice, Platform, PostLink, Side, Term } from './components'
 import { count, gapText, lagText, pct, price, signed, stamp, usePicks } from './format'
 import { Failure, Loading } from './Home'
 import { CopyButton, TraderCard } from './smooth'
+import { CallPlot } from './Chart'
+import NumberFlow from '@number-flow/react'
 
 export function CallPage({ id }: { id: string }) {
   const { data, error } = useApi<Call>(`/api/threads/${encodeURIComponent(id)}`,
@@ -20,27 +22,30 @@ export function CallPage({ id }: { id: string }) {
   const text = `${first.name} called ${c.direction > 0 ? 'long' : 'short'} ${c.symbol} first. ${c.joined.length} joined within 24h; ${worse} of ${priced} got a worse entry.`
   return (
     <div className="page">
-      <article className="featured big">
-        <header>
-          <AssetMark call={c} size={44} />
-          <div>
-            <h1>{c.assetName} <span className="muted">{c.symbol}</span></h1>
-            <span className="muted small">
-              {c.major ? 'One of the most-called assets, left out of the headline. ' : ''}
-              {count(c.joined.length, 'trader')} joined within 24 hours · {worse} of {priced} priced joins got a worse entry
-            </span>
-          </div>
+      <section className="call-lede">
+        <div className="call-title">
+          <AssetMark call={c} size={40} />
+          <h1>{c.assetName} <span className="muted">{c.symbol}</span></h1>
           <Side d={c.direction} />
-        </header>
-        <div className="wide-only"><CallLine call={c} picks={picks} max={12} /></div>
-        <div className="narrow-only"><CallLineVertical call={c} picks={picks} /></div>
-        <div className="actions">
-          <a className="btn" href={`https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`} target="_blank" rel="noreferrer">
-            <XLogo size={16} weight="bold" /> Post on X
-          </a>
-          <CopyButton text={url} />
         </div>
-      </article>
+        <p className="muted">
+          {first.name} called it first. {count(c.joined.length, 'trader')} joined within 24 hours.
+          {c.major ? ' One of the most-called assets, so it is left out of the home page headline.' : ''}
+        </p>
+      </section>
+      <div className="call-grid">
+        <div className="call-count">
+          <NumberFlow className="gc-count" value={worse} />
+          <span className="call-count-label">{priced ? `of ${priced} priced joins got a worse entry than ${first.name}` : 'No priced joins yet'}</span>
+          <div className="actions">
+            <a className="btn" href={`https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`} target="_blank" rel="noreferrer">
+              <XLogo size={16} weight="bold" /> Post on X
+            </a>
+            <CopyButton text={url} />
+          </div>
+        </div>
+        <CallPlot call={c} picks={picks} />
+      </div>
 
       <h2 className="section-title">Check each entry against its post</h2>
       <div className="table-wrap">

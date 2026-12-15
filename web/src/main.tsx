@@ -9,6 +9,7 @@ import { Home } from './Home'
 import { CallPage, TraderPage } from './Pages'
 import { Traders, YourTraders } from './Picks'
 import { usePicks } from './format'
+import { Logo } from './Logo'
 
 function Header() {
   const [path] = useLocation()
@@ -20,8 +21,7 @@ function Header() {
     <header className="top">
       <div className="top-in">
         <Link href="/" className="mark" aria-label="Trellis home">
-          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden><path d="M12 3 21 12 12 21 3 12Z M7.5 7.5 16.5 16.5 M16.5 7.5 7.5 16.5" fill="none" className="mark-lattice" strokeWidth="1.8" strokeLinejoin="round" /><circle className="mark-dot" cx="12" cy="3.2" r="2.6" /></svg>
-          Trellis
+          <Logo />
         </Link>
         <nav>{nav('/', 'Latest')}{nav('/traders', 'Traders')}</nav>
         <Link href={sample ? '/traders' : '/you'} className="btn ghost small you">
