@@ -1,68 +1,115 @@
 import { useState } from 'react'
 import { Link } from 'wouter'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { useApi, type Call, type Live, type Pair, type Pairs } from './api'
+import { useApi, type Call, type Envelope, type Live, type Pair, type Pairs, type Person } from './api'
 import { AssetMark, Face, Side, Term } from './components'
 import { GapChart } from './Chart'
 import { Backdrop } from './Backdrop'
 import { LogoLoader } from './Logo'
 import { Brand } from './Brands'
 import { AvatarGroup, TraderCard, Track } from './smooth'
-import { ago, count, day, gapText, pct, usePicks } from './format'
+import { ago, count, day, gapText, lagText, usePicks } from './format'
 import { PodRail } from './Pod'
 
+type Example = { call: Call; first: Person; join: Person & { gapPct: number } }
+
+// A recent call outside the majors with at least one priced join, to illustrate the three steps.
+function example(items: Call[]): Example | undefined {
+  for (const call of items) {
+    const join = call.joined.find(j => j.gapPct != null)
+    if (!call.major && join) return { call, first: call.first[0], join: join as Example['join'] }
+  }
+}
+
+function How({ ex }: { ex?: Example }) {
+  const side = ex && (ex.call.direction > 0 ? 'long' : 'short')
+  return (
+    <ol className="how">
+      <li>
+        <span className="how-fig">{ex && <><AssetMark call={ex.call} size={28} /><Face name={ex.first.name} src={ex.first.avatarUrl} size={28} /></>}</span>
+        <b>A trader calls a trade</b>
+        <span className="muted">{ex ? `${ex.first.name}, ${ex.call.symbol} ${side}, ${day(ex.first.at)}` : 'A long or short posted on X or Telegram'}</span>
+      </li>
+      <li>
+        <span className="how-fig">{ex && <AvatarGroup people={ex.call.joined} picks={new Set()} max={4} />}</span>
+        <b>Others join within 24 hours</b>
+        <span className="muted">{ex ? `${count(ex.call.joined.length, 'trader')}, first ${lagText(ex.join.at - ex.first.at)}` : 'Same asset, same side'}</span>
+      </li>
+      <li>
+        <span className="how-fig"><span className="how-gap">{ex && gapText(ex.join.gapPct).replace('Entry ', '')}</span></span>
+        <b>Trellis compares entries</b>
+        <span className="muted">{ex ? `${ex.join.name} against ${ex.first.name}` : 'Each join against the first price'}</span>
+      </li>
+    </ol>
+  )
+}
+
 export function Home() {
-  const { data, error } = useApi<Live>('/api/live?limit=30', undefined, 120_000)
+  const { data, error } = useApi<Live>('/api/live?limit=10', undefined, 120_000)
   const pairs = useApi<Pairs>('/api/pairs', undefined, 120_000)
-  const { ids, sample } = usePicks()
-  const picks = new Set(ids)
-  const [assets, setAssets] = useState<'cohort' | 'all'>('cohort')
-  const [who, setWho] = useState<'everyone' | 'mine'>('everyone')
-  if (error || pairs.error) return <Failure message={(error ?? pairs.error)!} />
-  if (!data || !pairs.data) return <Loading />
-  const { items } = data.data
-  const all = pairs.data.data.pairs
-  const majors = [...new Set(all.filter(p => p.major).map(p => p.symbol))]
-  const shown = all.filter(p => (assets === 'all' || !p.major) && (who === 'everyone' || picks.has(p.traderId)))
-  const tally = (ps: Pair[]) => ({ worse: ps.filter(p => p.gapPct > 0).length, better: ps.filter(p => p.gapPct < 0).length })
-  const t = tally(shown)
-  const allWorse = Math.round(100 * tally(all).worse / Math.max(all.length, 1))
-  const pod = sample ? 'sample pod' : 'your pod'
+  const ex = data && example(data.data.items)
   return (
     <div className="page home">
       <Backdrop mode="dither" />
       <section className="lede">
         <h1>Trade calls from <Brand name="X" /> and <Brand name="Telegram" />, timed against whoever called it first.</h1>
+        <p className="lede-sub">See which traders call a trade first and which repeat it, across every long and short Centaur has recorded{data ? ` since ${day(data.from)}` : ''}.</p>
+        <How ex={ex} />
+        <div className="lede-actions">
+          <Link className="btn" href="/traders">Build your pod</Link>
+          {ex && <Link className="btn ghost" href={`/t/${ex.call.id}`}>Open this call</Link>}
+        </div>
+      </section>
+      {error || pairs.error
+        ? <p className="error">Could not load data: {error ?? pairs.error}. The last good copy will show once the server has one.</p>
+        : data && pairs.data ? <Board live={data} pairs={pairs.data} /> : <LogoLoader label="Loading Centaur data…" />}
+    </div>
+  )
+}
+
+function Board({ live, pairs }: { live: Envelope<Live>; pairs: Envelope<Pairs> }) {
+  const { ids, sample } = usePicks()
+  const picks = new Set(ids)
+  const [assets, setAssets] = useState<'cohort' | 'all'>('cohort')
+  const [who, setWho] = useState<'everyone' | 'mine'>('everyone')
+  const all = pairs.data.pairs
+  const majors = [...new Set(all.filter(p => p.major).map(p => p.symbol))]
+  const shown = all.filter(p => (assets === 'all' || !p.major) && (who === 'everyone' || picks.has(p.traderId)))
+  const worse = (ps: Pair[]) => ps.filter(p => p.gapPct > 0).length
+  const allWorse = Math.round(100 * worse(all) / Math.max(all.length, 1))
+  const pod = sample ? 'sample pod' : 'your pod'
+  return (
+    <>
+      <div className="board-head">
+        <h2 className="section-title">All joins, {day(live.from)} to {day(live.asOf)}</h2>
         <div className="lede-controls">
           <Track label="Assets" value={assets} onChange={setAssets}
             options={[['cohort', `Without ${majors.join(', ')}`], ['all', 'All assets']]} />
           <Track label="Traders" value={who} onChange={setWho}
             options={[['everyone', 'Everyone'], ['mine', sample ? 'Sample pod' : 'Your pod']]} />
         </div>
-      </section>
-
+      </div>
       {shown.length
         ? <GapChart pairs={shown} picks={picks} />
         : <p className="gc-empty muted">None of these traders joined a priced call in this window.</p>}
       <p className="source muted small">
-        {count(shown.length, 'join')} within 24 hours of a first call on the same asset and side, {day(data.from)} to {day(data.asOf)}.{' '}
+        {count(shown.length, 'join')} shown.{' '}
         {assets === 'cohort' && <>All assets: {allWorse}% worse. <Term tip="Called more than once a day on average, so nearly every call has someone before it and first means little.">Why {majors.join(', ')} are out</Term>. </>}
         Blue dots: {pod}. Each dot opens its call.
       </p>
-
       <div className="split">
-        <main>
-          <h2 className="section-title">Latest calls, all assets and traders</h2>
+        <main id="latest">
+          <h2 className="section-title">Latest calls</h2>
           <div className="rows-head" aria-hidden><span>Asset</span><span>Side</span><span>First caller</span><span>Joined within 24h</span><span>Median gap</span><span>Last join</span></div>
           <ul className="rows">
             <AnimatePresence initial={false}>
-              {items.map(c => <CallRow key={c.id} call={c} picks={picks} />)}
+              {live.data.items.map(c => <CallRow key={c.id} call={c} picks={picks} />)}
             </AnimatePresence>
           </ul>
         </main>
         <PodRail />
       </div>
-    </div>
+    </>
   )
 }
 

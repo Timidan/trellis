@@ -191,7 +191,31 @@ p { margin: 0; }
 }
 
 /* Lede and selectors */
-.lede { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px 32px; flex-wrap: wrap; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+.lede { padding-bottom: 28px; border-bottom: 1px solid var(--line); }
+.lede-sub { margin-top: 12px; font-size: 17px; line-height: 1.5; color: var(--muted); max-width: 34rem; text-wrap: pretty; }
+.how { list-style: none; margin: 26px 0 0; padding: 18px 20px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; max-width: 58rem; background: var(--surface); border: 1px solid var(--line); }
+.how li { display: grid; gap: 3px; align-content: start; min-width: 0; }
+.how-fig { display: flex; align-items: center; gap: 6px; height: 32px; margin-bottom: 8px; }
+.how li:not(:last-child) .how-fig::after { content: ''; flex: 1; height: 1px; margin: 0 4px 0 10px; background: var(--line-strong); transform-origin: left; }
+.how b { font-size: 15px; font-weight: 600; }
+.how .muted { font-size: 13px; overflow-wrap: anywhere; }
+.how-gap { font-family: var(--mono); font-size: 17px; font-weight: 600; white-space: nowrap; }
+.lede-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 24px; }
+.board-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px 24px; flex-wrap: wrap; margin-top: 32px; }
+.board-head .section-title { margin: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .how li:not(:last-child) .how-fig::after { animation: how-draw 0.5s cubic-bezier(0.2, 0, 0, 1) 0.3s both; }
+  .how li:nth-child(2) .how-fig::after { animation-delay: 0.9s; }
+}
+@keyframes how-draw { from { transform: scaleX(0); } }
+@media (max-width: 640px) {
+  .lede-sub { font-size: 15px; }
+  .how { grid-template-columns: 1fr; gap: 14px; margin-top: 20px; padding: 14px; }
+  .how li { grid-template-columns: 76px minmax(0, 1fr); column-gap: 12px; }
+  .how-fig { grid-row: span 2; margin: 0; }
+  .how li:not(:last-child) .how-fig::after { display: none; }
+  .how-gap { font-size: 14px; white-space: normal; line-height: 1.2; }
+}
 .lede h1 { font-size: clamp(2rem, 3.7vw, 3.15rem); line-height: 1.12; font-weight: 600; letter-spacing: -0.02em; max-width: 46rem; text-wrap: balance; }
 .lede-controls { display: flex; gap: 10px; flex-wrap: wrap; }
 .track { display: inline-flex; gap: 2px; padding: 3px; background: var(--track); border-radius: 6px; }

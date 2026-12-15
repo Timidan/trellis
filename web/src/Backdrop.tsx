@@ -74,11 +74,11 @@ export function Backdrop({ mode }: { mode: BackdropMode }) {
       const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr)
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl!.viewport(0, 0, w, h) }
       gl!.uniform2f(u('res'), w, h)
-      // Keep the chart (and all below it) and the headline clear of dots.
+      // Keep the chart and its heading (and all below them), the headline and the line under it clear of dots.
       const rect = (sel: string) => document.querySelector(sel)?.getBoundingClientRect()
-      const box = rect('.gap-chart'), h1 = rect('.lede h1')
+      const box = rect('.board-head') ?? rect('.gap-chart'), h1 = rect('.lede h1'), sub = rect('.lede-sub')
       gl!.uniform4f(u('hole'), box ? box.left : -1e4, box ? box.top + scrollY : -1e4, box ? box.right : -1e4, box ? 1e5 : -1e4)
-      gl!.uniform4f(u('text'), h1 ? h1.left : -1e4, h1 ? h1.top + scrollY : -1e4, h1 ? h1.right : -1e4, h1 ? h1.bottom + scrollY : -1e4)
+      gl!.uniform4f(u('text'), h1 ? h1.left : -1e4, h1 ? h1.top + scrollY : -1e4, h1 ? Math.max(h1.right, sub?.right ?? 0) : -1e4, h1 ? (sub ?? h1).bottom + scrollY : -1e4)
       gl!.uniform1f(u('dpr'), dpr)
       gl!.uniform1f(u('t'), still ? 4 : (now - t0) / 1000)
       gl!.drawArrays(gl!.TRIANGLES, 0, 3)

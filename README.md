@@ -8,11 +8,11 @@ When one trader posts a long or short and others post the same trade later, did 
 
 The home page plots every join by how far its entry was from the first caller's: above the line is worse, below is better. Each dot opens the call, with the original posts and Centaur's price at the time of each one.
 
-You can also pick 3 to 10 traders you follow as a **pod**. Trellis shows how often each one called first, and how often they only repeated someone else in the pod. It suggests one swap that makes the pod more independent, and lists every **quorum**: two or more of them opening the same asset and side within 24 hours. Quorums that form after you make the pod build a record, using Centaur's price when each quorum formed and its 1 and 7 day results.
+You can also pick 3 to 10 traders you follow as a **pod**. Trellis shows how often each one called first, and how often they only repeated someone else in the pod. It suggests one swap that makes the pod more independent, and lists every **quorum**: two or more of them opening the same asset and side within 24 hours. Quorums that form after you make the pod build a record, using Centaur's price when each quorum formed and its 7-day result.
 
 ## Run it in 10 minutes
 
-You need Node 22 or later, pnpm (`corepack enable` gives you the right version) and a Centaur API key.
+You need Node 22 or later, pnpm (`corepack enable` gives you the right version) and a Centaur API key. From a fresh clone to a working page took under two minutes in a timed run on 15 Dec, most of it installs and the first sync.
 
 ```bash
 git clone https://github.com/Timidan/trellis.git && cd trellis
@@ -33,7 +33,7 @@ Start the server:
 pnpm start
 ```
 
-Open http://localhost:3000. On first start the server pulls Centaur's calls, positions, traders and assets from Centaur into `data/trellis.db`. The pages fill in when that first sync finishes. After that it keeps itself up to date on the schedule below.
+Open http://localhost:3000. On first start the server pulls Centaur's calls, positions, traders and assets into `data/trellis.db` (it creates the folder). The pages fill in after about a minute, which takes about 75 Centaur requests. Links to the original posts follow a minute or two later. After that it keeps itself up to date on the schedule below.
 
 To work on the front end with hot reload, keep `pnpm start` running and in a second terminal run `pnpm --dir web --ignore-workspace dev`, then open http://localhost:5173. It forwards `/api` and `/og` to the server on port 3000.
 
@@ -82,7 +82,7 @@ Every response carries `asOf` (when the data was last synced) and `stale`.
 |---|---|
 | `GET /api/status` | Sync state and how many calls, traders and threads are loaded |
 | `GET /api/pairs` | Every join with its gap, for the home chart |
-| `GET /api/live?limit=30` | The latest calls that someone joined |
+| `GET /api/live?limit=10` | The latest calls that someone joined |
 | `GET /api/threads/:id` | One call: the first caller, everyone who joined, prices and post links |
 | `GET /api/traders` | Every trader with at least one call, and how many of their calls are timed |
 | `GET /api/traders/:id` | One trader's calls and whether each was first or joined |
