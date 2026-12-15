@@ -9,7 +9,7 @@ import { LogoLoader } from './Logo'
 import { Brand } from './Brands'
 import { AvatarGroup, TraderCard, Track } from './smooth'
 import { ago, count, day, gapText, pct, usePicks } from './format'
-import { PicksRail } from './Picks'
+import { PodRail } from './Pod'
 
 export function Home() {
   const { data, error } = useApi<Live>('/api/live?limit=30', undefined, 120_000)
@@ -27,7 +27,7 @@ export function Home() {
   const tally = (ps: Pair[]) => ({ worse: ps.filter(p => p.gapPct > 0).length, better: ps.filter(p => p.gapPct < 0).length })
   const t = tally(shown)
   const allWorse = Math.round(100 * tally(all).worse / Math.max(all.length, 1))
-  const dotsAre = sample ? 'the sample traders' : 'your traders'
+  const pod = sample ? 'sample pod' : 'your pod'
   return (
     <div className="page home">
       <Backdrop mode="dither" />
@@ -37,7 +37,7 @@ export function Home() {
           <Track label="Assets" value={assets} onChange={setAssets}
             options={[['cohort', `Without ${majors.join(', ')}`], ['all', 'All assets']]} />
           <Track label="Traders" value={who} onChange={setWho}
-            options={[['everyone', 'Everyone'], ['mine', sample ? 'Sample traders' : 'Your traders']]} />
+            options={[['everyone', 'Everyone'], ['mine', sample ? 'Sample pod' : 'Your pod']]} />
         </div>
       </section>
 
@@ -45,11 +45,9 @@ export function Home() {
         ? <GapChart pairs={shown} picks={picks} />
         : <p className="gc-empty muted">None of these traders joined a priced call in this window.</p>}
       <p className="source muted small">
-        {t.worse} worse, {t.better} better and {shown.length - t.worse - t.better} the same, out of {count(shown.length, 'later call')} on the same asset and side within 24 hours of a first call, {day(data.from)} to {day(data.asOf)}.{' '}
-        {assets === 'cohort' && <>Across all assets, {allWorse}% were worse. </>}
-        Blue dots are {dotsAre}; each dot opens its call.{' '}
-        {assets === 'cohort' && <><Term tip="These are called more than once a day on average, so nearly every call on them has someone before it and first means little.">{majors.join(', ')} left out</Term>. </>}
-        Data by <a href="https://www.centaur.io" target="_blank" rel="noreferrer">Centaur</a>. Informational only, not financial advice.
+        {count(shown.length, 'join')} within 24 hours of a first call on the same asset and side, {day(data.from)} to {day(data.asOf)}.{' '}
+        {assets === 'cohort' && <>All assets: {allWorse}% worse. <Term tip="Called more than once a day on average, so nearly every call has someone before it and first means little.">Why {majors.join(', ')} are out</Term>. </>}
+        Blue dots: {pod}. Each dot opens its call.
       </p>
 
       <div className="split">
@@ -62,7 +60,7 @@ export function Home() {
             </AnimatePresence>
           </ul>
         </main>
-        <PicksRail />
+        <PodRail />
       </div>
     </div>
   )

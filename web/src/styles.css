@@ -186,7 +186,7 @@ p { margin: 0; }
   .row-first .ellipsis, .row-time, .row .avatar-group { display: none; }
   .trader-row { grid-template-columns: 22px minmax(0, 1fr) 46px minmax(0, 1.2fr) 84px; }
   .trader-row .row-time, .trader-row .row-ret { display: none; }
-  .trader-row .role { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .trader-row .role { white-space: normal; line-height: 1.3; }
   .actions .btn { flex: 1; justify-content: center; }
 }
 
@@ -310,8 +310,6 @@ p { margin: 0; }
 .rows-head span:nth-last-child(-n+2) { text-align: right; }
 @media (max-width: 640px) { .rows-head { display: none; } }
 .set-head { display: grid; grid-template-columns: 1fr auto; padding: 0 4px 2px; }
-.repeats { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; font-size: 14px; }
-.repeats a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .row-sub { display: none; }
 @media (max-width: 640px) { .row-sub { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
 .call-lede a { color: var(--action); text-decoration: underline; text-underline-offset: 3px; }
@@ -339,7 +337,6 @@ a.pod-row:hover { background: var(--surface); }
 .pod-row .num { text-align: right; font-family: var(--mono); font-size: 13px; }
 .pod-head { padding: 8px 4px 6px; font-size: 12px; }
 .pod-head span:nth-child(n+2) { text-align: right; }
-.pod-row.drop { box-shadow: inset 3px 0 0 var(--short); }
 .pod-who { display: flex; align-items: center; gap: 10px; min-width: 0; font-weight: 550; }
 .swap { margin: 22px 0 14px; padding: 18px; border: 1px solid var(--line); background: var(--surface); display: grid; gap: 14px; justify-items: start; }
 .swap-pair { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
@@ -348,14 +345,36 @@ a.pod-row:hover { background: var(--surface); }
 .quorums-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
 .quorums-head .section-title { margin-bottom: 0; }
 .quorum-group { font-size: 14px; font-weight: 600; margin: 22px 0 8px; }
-.quorum-row { grid-template-columns: 26px 56px 46px minmax(0, 1fr) 84px 70px 80px 104px; }
+.quorum-row { grid-template-columns: 26px 56px 46px minmax(0, 1fr) 96px 80px 104px; }
 .quorum-who { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); font-size: 13px; }
 .row-time.live { color: var(--action); font-weight: 600; }
 @media (max-width: 640px) {
   .pod-row { grid-template-columns: minmax(0, 1fr) 64px 76px; gap: 8px; }
   .quorum-row { grid-template-columns: 22px 44px 38px minmax(0, 1fr) 62px 48px; }
-  .quorum-row .d1, .quorum-who .ellipsis { display: none; }
+  .quorum-row .entry, .quorum-who .ellipsis { display: none; }
   .quorum-row .row-time { display: block; }
   .quorum-row .avatar-group { display: inline-flex; }
 }
 .latest-quorum a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+
+/* Skip link, Centaur credit, add to pod */
+.skip { position: absolute; left: 12px; top: -48px; z-index: 30; background: var(--raised); color: var(--ink); padding: 8px 12px; border-radius: 8px; box-shadow: var(--shadow); }
+.skip:focus { top: 10px; }
+.credit { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.credit img { height: 23px; width: auto; display: block; }
+.credit:hover { color: var(--ink); }
+.top .credit { margin-left: auto; }
+.top .credit + .you { margin-left: 0; }
+.foot-credit { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.foot .credit { text-decoration: none; }
+.swap-go { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pod-toggle { margin-left: auto; align-self: center; }
+.trader-head { flex-wrap: wrap; }
+.mark { flex-shrink: 0; }
+@media (max-width: 640px) {
+  .top .top-in { gap: 12px; }
+  .credit { font-size: 12px; gap: 5px; }
+  .credit img { height: 17px; }
+}
+@media (max-width: 360px) { .credit .by { display: none; } }
+#content:focus { outline: none; }

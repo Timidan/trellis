@@ -2,14 +2,14 @@ import { Link } from 'wouter'
 import { ArrowSquareOut, XLogo } from '@phosphor-icons/react'
 import { useApi, type Call, type TraderCall, type TraderRecord } from './api'
 import { AssetMark, Face, Notice, Platform, PostLink, Side, Term } from './components'
-import { count, gapText, lagText, pct, price, signed, stamp, usePicks } from './format'
+import { count, gapText, lagText, pct, price, setPicks, signed, stamp, usePicks } from './format'
 import { Failure, Loading } from './Home'
 import { CopyButton, TraderCard } from './smooth'
 import { CallPlot } from './Chart'
 import NumberFlow from '@number-flow/react'
 
 export function CallPage({ id }: { id: string }) {
-  const { data, error } = useApi<Call>(`/api/threads/${encodeURIComponent(id)}`,
+  const { data, error, gaveUp } = useApi<Call>(`/api/threads/${encodeURIComponent(id)}`,
     c => [...c.first, ...c.joined].some(m => m.sourceState === 'checking'))
   const picks = new Set(usePicks().ids)
   if (error) return <Failure message={error} />
@@ -29,15 +29,15 @@ export function CallPage({ id }: { id: string }) {
           <Side d={c.direction} />
         </div>
         <p className="muted">
-          {first.name} posted the earliest {c.symbol} {c.direction > 0 ? 'long' : 'short'} in the 24 hours before {c.joined.length === 1 ? 'the next call' : `these ${c.joined.length} calls`}.
-          {first.earlier && <> <Link href={`/t/${first.earlier.threadId}`}>See {first.earlier.name}&apos;s {c.symbol} {c.direction > 0 ? 'long' : 'short'}, {lagText(first.earlier.lagMs).replace(' later', '')} before {first.name}&apos;s.</Link></>}
-          {c.major ? ' One of the most-called assets, so it is left out of the home page headline.' : ''}
+          {first.name} called first: the earliest {c.symbol} {c.direction > 0 ? 'long' : 'short'} in the 24 hours before {c.joined.length === 1 ? 'the next call' : `these ${c.joined.length} joins`}.
+          {first.earlier && <> Earlier: <Link href={`/t/${first.earlier.threadId}`}>{first.earlier.name}&apos;s {c.symbol} {c.direction > 0 ? 'long' : 'short'}, {lagText(first.earlier.lagMs).replace(' later', '')} before</Link>.</>}
+          {c.major ? ` ${c.symbol} is left out of the home headline: it is called too often for first to mean much.` : ''}
         </p>
       </section>
       <div className="call-grid">
         <div className="call-count">
           <NumberFlow className="gc-count" value={worse} />
-          <span className="call-count-label">{priced ? `of ${priced} priced joins got a worse entry than ${first.name}` : 'No priced joins yet'}</span>
+          <span className="call-count-label">{priced ? `of ${priced} ${priced < c.joined.length ? 'joins with a price' : priced === 1 ? 'join' : 'joins'} got a worse entry than ${first.name}` : 'No join has a price yet'}</span>
           <div className="actions">
             <a className="btn" href={`https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`} target="_blank" rel="noreferrer">
               <XLogo size={16} weight="bold" /> Post on X
@@ -61,7 +61,7 @@ export function CallPage({ id }: { id: string }) {
                   <Link href={`/traders/${p.traderId}`} className="who">
                     <Face name={p.name} src={p.avatarUrl} size={26} /> <TraderCard id={p.traderId} name={p.name}><span className="ellipsis">{p.name}</span></TraderCard>
                   </Link>
-                  <span className="phone-only block"><PostLink person={p} /></span>
+                  <span className="phone-only block"><PostLink person={p} gaveUp={gaveUp} /></span>
                 </td>
                 <td>{isFirst ? 'First' : `Joined ${lagText(p.lagMs ?? 0)}`}<span className="muted small block">{stamp(p.at)}</span></td>
                 <td className="num">
@@ -69,7 +69,7 @@ export function CallPage({ id }: { id: string }) {
                   {p.priceStatus !== 'final' && <span className="muted small block">price not final</span>}
                 </td>
                 <td className="num">{isFirst ? '–' : gapText(p.gapPct).replace('Entry ', '')}</td>
-                <td className="desk-only"><PostLink person={p} /></td>
+                <td className="desk-only"><PostLink person={p} gaveUp={gaveUp} /></td>
               </tr>
             ))}
           </tbody>
@@ -90,6 +90,7 @@ const ROLE: Record<TraderCall['role'], string> = {
 
 export function TraderPage({ id }: { id: string }) {
   const { data, error } = useApi<TraderRecord>(`/api/traders/${encodeURIComponent(id)}?limit=50`)
+  const mine = usePicks()
   if (error) return <Failure message={error} />
   if (!data) return <Loading />
   const { trader: t, stats: s, calls } = data.data
@@ -106,14 +107,15 @@ export function TraderPage({ id }: { id: string }) {
             </a>
           )}
         </div>
+        <PodToggle id={t.id} mine={mine} />
       </header>
       <p className="trader-line">
-        Of {count(timed, 'timed call')} in 90 days, <b>{s.first}</b> came first, <b>{s.joined}</b> joined someone else&apos;s and <b>{s.alone}</b> stood alone.
-        {s.pricedJoins > 0 && <> When joining, the entry was {gapText(s.medianGapPct).replace('Entry ', '')} than the first caller&apos;s (median of {s.pricedJoins}).</>}
+        {count(timed, 'timed call')} in 90 days: <b>{s.first}</b> first, <b>{s.joined}</b> joined, <b>{s.alone}</b> alone.
+        {s.pricedJoins > 0 && <> Median join entry: {gapText(s.medianGapPct).replace('Entry ', '')} than the first caller.</>}
       </p>
       <p className="trader-line muted">
         {s.scored7D > 0
-          ? <>After 7 days, {pct(s.winRate7D)} of {count(s.scored7D, 'call')} were up, average {signed(s.meanReturn7D)}.</>
+          ? <>After 7 days: {pct(s.winRate7D)} of {count(s.scored7D, 'call')} up, average {signed(s.meanReturn7D)}.</>
           : 'No calls old enough for a 7-day result yet.'}
         {s.untimed > 0 && <> {count(s.untimed, 'more call')} <Term tip="Inferred by Centaur from later posts, or posted after the fact, so the time of entry is not known.">not timed</Term>.</>}
       </p>
@@ -136,5 +138,17 @@ export function TraderPage({ id }: { id: string }) {
         ))}
       </ul>
     </div>
+  )
+}
+
+function PodToggle({ id, mine }: { id: number; mine: ReturnType<typeof usePicks> }) {
+  const ids = mine.sample ? [] : mine.ids
+  const inPod = ids.includes(id)
+  if (!inPod && ids.length >= 10) return <span className="muted small pod-toggle">Pod is full (10)</span>
+  return (
+    <button type="button" className={`btn${inPod ? ' ghost' : ''} small pod-toggle`} aria-pressed={inPod}
+      onClick={() => setPicks(inPod ? ids.filter(x => x !== id) : [...ids, id])}>
+      {inPod ? 'In your pod' : 'Add to your pod'}
+    </button>
   )
 }

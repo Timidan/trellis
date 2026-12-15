@@ -129,9 +129,9 @@ export async function get<T>(path: string): Promise<Envelope<T>> {
   return res.json()
 }
 
-type State<T> = { data?: Envelope<T>; error?: string; loading: boolean }
+type State<T> = { data?: Envelope<T>; error?: string; loading: boolean; gaveUp?: boolean }
 
-// `again`: re-read after 35 s while it holds (the server fetches post links every 30 s).
+// `again`: re-read every 4 s while it holds, up to 10 times; `gaveUp` says the page stopped waiting.
 export function useApi<T>(path: string | null, again?: (data: T) => boolean, every?: number): State<T> {
   const [state, setState] = useState<State<T>>({ loading: !!path })
   const [tick, setTick] = useState(0)
@@ -157,7 +157,7 @@ export function useApi<T>(path: string | null, again?: (data: T) => boolean, eve
     const t = setTimeout(() => setTick(n => n + 1), 4_000)
     return () => clearTimeout(t)
   }, [pending, tick])
-  return state
+  return { ...state, gaveUp: pending && tick >= 10 }
 }
 
 export type PodMember = SetMember & {

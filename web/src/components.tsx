@@ -35,7 +35,7 @@ export function Platform({ p }: { p?: string | null }) {
   return null
 }
 
-export function PostLink({ person }: { person: Person }) {
+export function PostLink({ person, gaveUp }: { person: Person; gaveUp?: boolean }) {
   if (person.postUrl) {
     return (
       <a className="post-link" href={person.postUrl} target="_blank" rel="noreferrer noopener">
@@ -43,7 +43,7 @@ export function PostLink({ person }: { person: Person }) {
       </a>
     )
   }
-  return <span className="post-link off">{person.sourceState === 'checking' ? 'Checking the original post…' : 'Post unavailable'}</span>
+  return <span className="post-link off">{person.sourceState !== 'checking' ? 'Post unavailable' : gaveUp ? 'Not checked yet, reload soon' : 'Checking the original post…'}</span>
 }
 
 /** A term with a short explanation on hover and keyboard focus. */
@@ -58,7 +58,7 @@ export function Notice({ compact }: { compact?: boolean }) {
       <Info size={16} weight="bold" />
       <div>
         <p>
-          Data by <a href="https://www.centaur.io" target="_blank" rel="noreferrer">Centaur</a>. Informational only, not financial advice.{' '}
+          Informational only, not financial advice.{' '}
           <button type="button" className="link" onClick={() => setOpen(o => !o)} aria-expanded={open}>{open ? 'Less' : 'More'}</button>
         </p>
         {open && (

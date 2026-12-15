@@ -20,11 +20,13 @@ function Header() {
   )
   return (
     <header className="top">
+      <a href="#content" className="skip">Skip to content</a>
       <div className="top-in">
         <Link href="/" className="mark" aria-label="Trellis home">
           <Logo />
         </Link>
         <nav>{nav('/', 'Latest')}{nav('/traders', 'Traders')}</nav>
+        <Centaur />
         <Link href="/you" className="btn ghost small you">
           <Users size={16} /> {sample ? 'Sample pod' : `Your pod (${ids.length})`}
         </Link>
@@ -33,10 +35,19 @@ function Header() {
   )
 }
 
+function Centaur() {
+  return (
+    <a className="credit" href="https://www.centaur.io" target="_blank" rel="noreferrer" aria-label="Data by Centaur">
+      <span className="by">Data by</span> <img src="/centaur.svg" alt="" width="73" height="22" />
+    </a>
+  )
+}
+
 function App() {
   return (
     <>
       <Header />
+      <div id="content" tabIndex={-1}>
       <Switch>
         <Route path="/" component={Home} />
         <Route path="/t/:id">{p => <CallPage id={p.id} />}</Route>
@@ -46,10 +57,11 @@ function App() {
         <Route path="/s/:ids">{p => <PodPage shared={p.ids} />}</Route>
         <Route><div className="page"><p>Page not found. <Link href="/">Back to the latest calls</Link>.</p></div></Route>
       </Switch>
+      </div>
       <footer className="foot">
         <div className="top-in">
-          <span>Trade data by <a href="https://www.centaur.io" target="_blank" rel="noreferrer">Centaur</a>. Not affiliated with or endorsed by Centaur.</span>
-          <span>Informational only. Not financial advice.</span>
+          <span className="foot-credit"><Centaur /> Not affiliated with or endorsed by Centaur.</span>
+          <span>Informational only, not financial advice. Past results don&apos;t predict future ones.</span>
         </div>
       </footer>
     </>

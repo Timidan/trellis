@@ -4,9 +4,9 @@ Trade calls from X and Telegram, timed against whoever called it first.
 
 **Live:** https://trellis.timidan.xyz
 
-When one trader posts a long or short and others post the same trade later, did the later traders get a worse price? Trellis answers that for every call [Centaur](https://www.centaur.io) serves, currently about the last 90 days. It lines up each later call with the earliest call before it on the same asset and side, and compares the two entry prices.
+When one trader posts a long or short and others post the same trade later, did the later traders get a worse price? Trellis answers that for every call [Centaur](https://www.centaur.io) serves, currently about the last 90 days. It lines up each join (a later call) with the earliest call before it on the same asset and side, and compares the two entry prices.
 
-The home page plots every later call by how far its entry was from the first caller's: above the line is worse, below is better. Each dot opens the call, with the original posts and Centaur's price at the time of each one.
+The home page plots every join by how far its entry was from the first caller's: above the line is worse, below is better. Each dot opens the call, with the original posts and Centaur's price at the time of each one.
 
 You can also pick 3 to 10 traders you follow as a **pod**. Trellis shows how often each one called first, and how often they only repeated someone else in the pod. It suggests one swap that makes the pod more independent, and lists every **quorum**: two or more of them opening the same asset and side within 24 hours. Quorums that form after you make the pod build a record, using Centaur's price when each quorum formed and its 1 and 7 day results.
 
@@ -69,7 +69,7 @@ The rules live in `server/src/calls.ts`, and `server/src/calls.test.ts` checks t
 ## How the pod works
 
 - **Called first** counts a trader's calls outside BTC, ETH and ZEC that started a comparison, against all their calls there that had one.
-- **Repeated the pod** counts a member's timed calls that came within 24 hours of another member's call on the same asset and side.
+- **Repeats** counts a member's timed calls that came within 24 hours of another member's call on the same asset and side.
 - **The swap** drops the member who repeats the pod most (or, if nobody repeats, the one who called first least). Candidates have at least 8 timed calls, one call in the last 30 days, at least 3 comparable calls outside the majors, and no more than twice the dropped member's timed calls (30 at least), so a busy trader can't lower the rate just by adding calls. Of the 25 who called first most often, it picks the one that leaves the fewest repeats, and only offers a swap that doesn't raise them.
 - **A quorum** forms at the first call that has another member's call on the same asset and side in the 24 hours before it. Members who call it in the next 24 hours join the same quorum.
 - **The record** only counts quorums formed after the pod was made, which the browser stores with the picks. Each row shows Centaur's entry price for the call that formed the quorum. Earlier quorums are listed but not averaged, because a pod picked today with hindsight would flatter them.
@@ -81,7 +81,7 @@ Every response carries `asOf` (when the data was last synced) and `stale`.
 | Route | Returns |
 |---|---|
 | `GET /api/status` | Sync state and how many calls, traders and threads are loaded |
-| `GET /api/pairs` | Every later call with its gap, for the home chart |
+| `GET /api/pairs` | Every join with its gap, for the home chart |
 | `GET /api/live?limit=30` | The latest calls that someone joined |
 | `GET /api/threads/:id` | One call: the first caller, everyone who joined, prices and post links |
 | `GET /api/traders` | Every trader with at least one call, and how many of their calls are timed |
