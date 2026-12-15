@@ -62,6 +62,7 @@ All reads go to `https://api.centaur.io/v2`. The server stays under 650 requests
 - A call **joins** the earliest earlier call by a **different trader** on the **same asset and side** within the **24 hours** before it.
 - The **entry gap** is `direction × (later entry ÷ first entry − 1)`, with direction +1 for a long and −1 for a short. A positive gap means the later trader got a worse price.
 - Prices are Centaur's quote at the time of each post. Calls Centaur inferred later, or that were posted after the fact, have no known entry time, so they are left out.
+- A join priced at more than twice, or less than half, the first call's price within 24 hours is left unpriced. Centaur sometimes quotes a different instrument under one asset, such as an ETF against its spot price, and those pairs would show gaps of hundreds of percent.
 - Assets called more than once a day on average (BTC, ETH and ZEC at the moment) are left out of the home page headline, because nearly every call on them has someone before it. The **All assets** switch puts them back.
 
 The rules live in `server/src/calls.ts`, and `server/src/calls.test.ts` checks them.
@@ -103,7 +104,7 @@ web/src/                The React front end (Vite)
 
 ## Deploy
 
-`compose.yaml` builds one container that serves both the API and the built front end on port 3000, with the database in `./data`. Put `CENTAUR_API_KEY` in `.env.local` and set `PUBLIC_ORIGIN` to your public address so share links and images point at it.
+`compose.yaml` builds one container that serves both the API and the built front end at http://localhost:3000, with the database in `./data`. Put `CENTAUR_API_KEY` in `.env.local`, then run the command below. On a server with a public address, start it with `PUBLIC_ORIGIN=https://your.domain` in front so share links and images point there.
 
 ```bash
 docker compose up -d --build

@@ -5,15 +5,11 @@ services:
     env_file: .env.local
     environment:
       HOST: 0.0.0.0
-      PUBLIC_ORIGIN: https://trellis.timidan.xyz
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:3000}
+    ports:
+      - 127.0.0.1:3000:3000
     volumes:
       - ./data:/app/data
-    networks:
-      - public_proxy
     restart: unless-stopped
     cpus: 1
     mem_limit: 512m
-
-networks:
-  public_proxy:
-    external: true
