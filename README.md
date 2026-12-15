@@ -17,8 +17,7 @@ You need Node 22 or later, pnpm (`corepack enable` gives you the right version) 
 ```bash
 git clone https://github.com/Timidan/trellis.git && cd trellis
 pnpm install
-pnpm --dir web --ignore-workspace install
-pnpm --dir web --ignore-workspace build
+pnpm build
 ```
 
 Save your key without it showing on screen or in your shell history:
@@ -35,7 +34,7 @@ pnpm start
 
 Open http://localhost:3000. On first start the server pulls Centaur's calls, positions, traders and assets into `data/trellis.db` (it creates the folder). The pages fill in after about a minute, which takes about 75 Centaur requests. Links to the original posts follow a minute or two later. After that it keeps itself up to date on the schedule below.
 
-To work on the front end with hot reload, keep `pnpm start` running and in a second terminal run `pnpm --dir web --ignore-workspace dev`, then open http://localhost:5173. It forwards `/api` and `/og` to the server on port 3000.
+To work on the front end with hot reload, keep `pnpm start` running and in a second terminal run `pnpm dev:web`, then open http://localhost:5173. It forwards `/api` and `/og` to the server on port 3000.
 
 Run the checks:
 

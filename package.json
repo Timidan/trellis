@@ -5,8 +5,10 @@
   "type": "module",
   "scripts": {
     "start": "node --env-file-if-exists=.env.local --import tsx server/src/main.ts",
+    "build": "pnpm --dir web --ignore-workspace install --frozen-lockfile && pnpm --dir web --ignore-workspace build",
+    "dev:web": "pnpm --dir web --ignore-workspace dev",
     "test": "node --import tsx --test server/src/calls.test.ts",
-    "typecheck": "tsc --noEmit --strict --target es2023 --module nodenext --types node --skipLibCheck server/src/*.ts"
+    "typecheck": "tsc --noEmit --strict --target es2023 --module nodenext --types node --skipLibCheck server/src/*.ts && pnpm --dir web --ignore-workspace exec tsc --noEmit -p ."
   },
   "dependencies": {
     "@hono/node-server": "^2.1.12",
