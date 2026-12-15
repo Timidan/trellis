@@ -106,7 +106,7 @@ function Board({ live, pairs }: { live: Envelope<Live>; pairs: Envelope<Pairs> }
           <div className="rows-head" aria-hidden><span>Asset</span><span>Side</span><span>First caller</span><span>Joined within 24h</span><span>Median gap</span><span>Last join</span></div>
           <ul className="rows">
             <AnimatePresence initial={false}>
-              {live.data.items.slice(0, 10).map(c => <CallRow key={c.id} call={c} picks={picks} />)}
+              {live.data.items.filter(c => assets === 'all' || !c.major).slice(0, 10).map(c => <CallRow key={c.id} call={c} picks={picks} />)}
             </AnimatePresence>
           </ul>
         </main>
