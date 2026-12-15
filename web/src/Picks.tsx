@@ -1,23 +1,25 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'wouter'
 import { Check, Plus, ShareNetwork, MagnifyingGlass } from '@phosphor-icons/react'
 import { useApi, type SetResult, type TraderRow } from './api'
 import { Face, Notice } from './components'
-import { count, pct, setPicks, usePicks } from './format'
+import { count, gapText, lagText, pct, setPicks, usePicks } from './format'
 import { Failure, Loading } from './Home'
 
 const idsParam = (ids: number[]) => [...ids].sort((a, b) => a - b).join(',')
 
-function SetSummary({ ids, compact }: { ids: number[]; compact?: boolean }) {
+function SetSummary({ ids, compact, actions }: { ids: number[]; compact?: boolean; actions?: (empty: boolean) => ReactNode }) {
   const { data, error } = useApi<SetResult>(ids.length >= 3 ? `/api/set?traderIds=${idsParam(ids)}` : null)
-  if (ids.length < 3) return <p className="muted small">Pick at least 3 traders to compare them.</p>
-  if (error) return <p className="error small">{error}</p>
+  if (ids.length < 3) return <><p className="muted small">Pick at least 3 traders to compare them.</p>{actions?.(true)}</>
+  if (error) return <><p className="error small">{error}</p>{actions?.(true)}</>
   if (!data) return <p className="muted small">Loading…</p>
   const s = data.data
   const members = [...s.members].sort((a, b) => b.first - a.first || a.joined - b.joined)
+  const empty = s.overlap.eligibleCalls === 0
   return (
     <>
       <ul className="set-list">
+        <li className="set-head muted small" aria-hidden><span /><span>Against all traders</span></li>
         {members.map(m => (
           <li key={m.id}>
             <Link href={`/traders/${m.id}`} className="set-row">
@@ -29,10 +31,25 @@ function SetSummary({ ids, compact }: { ids: number[]; compact?: boolean }) {
         ))}
       </ul>
       <p className="small muted">
-        {s.overlap.repeatedCalls === 0
-          ? `None of their ${s.overlap.eligibleCalls} calls repeat another of these traders within 24 hours.`
-          : `${count(s.overlap.repeatedCalls, 'call')} of ${s.overlap.eligibleCalls} (${pct(s.overlap.repeatPct)}) repeat another of these traders within 24 hours.`}
+        {empty
+          ? 'None of these traders has a timed call yet, so there is nothing to compare. Pick traders with timed calls.'
+          : s.overlap.repeatedCalls === 0
+            ? `Within this set, none of their ${s.overlap.eligibleCalls} timed calls repeat another of these traders within 24 hours.`
+            : `Within this set, ${count(s.overlap.repeatedCalls, 'call')} of ${s.overlap.eligibleCalls} (${pct(s.overlap.repeatPct)}) repeat another of these traders within 24 hours.`}
       </p>
+      {!!s.repeats?.length && (
+        <ul className="repeats">
+          {s.repeats.slice(0, compact ? 2 : 5).map(r => (
+            <li key={r.threadId + ':' + r.follower.traderId}>
+              <Link href={`/t/${r.threadId}`}>
+                {r.follower.name} joined {r.leader.name}&apos;s {r.symbol} {r.direction > 0 ? 'long' : 'short'} {lagText(r.lagMs)}
+                {r.gapPct != null && <span className="muted">, {gapText(r.gapPct).replace('Entry ', '')}</span>}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {actions?.(empty)}
     </>
   )
 }
@@ -58,10 +75,12 @@ export function Traders() {
   const chosen = useMemo(() => new Set(sample ? [] : ids), [ids, sample])
   const rows = useMemo(() => {
     const all = data?.data ?? []
-    const n = q.trim().toLowerCase()
+    const n = q.trim().replace(/^@/, '').toLowerCase()
+    const timed = (t: TraderRow) => (t.eligibleCalls ?? 1) > 0 ? 1 : 0
     return (n ? all.filter(t => t.name.toLowerCase().includes(n) || t.handle?.toLowerCase().includes(n)) : all)
-      .slice().sort((a, b) => (b.audienceCount ?? 0) - (a.audienceCount ?? 0)).slice(0, 80)
-  }, [data, q])
+      .slice().sort((a, b) => +chosen.has(b.id) - +chosen.has(a.id) || timed(b) - timed(a) || (b.audienceCount ?? 0) - (a.audienceCount ?? 0))
+      .slice(0, Math.max(80, chosen.size))
+  }, [data, q, chosen])
   if (error) return <Failure message={error} />
   if (!data) return <Loading />
   const toggle = (id: number) => {
@@ -87,38 +106,41 @@ export function Traders() {
               <Face name={t.name} src={t.avatarUrl} size={30} />
               <span className="pick-name">
                 <span className="ellipsis">{t.name}</span>
-                <span className="muted small ellipsis">{t.handle ? `@${t.handle}` : ''} · {count(t.callCount, 'call')}</span>
+                <span className="muted small ellipsis">{t.handle ? `@${t.handle} · ` : ''}{t.eligibleCalls === undefined ? count(t.callCount, 'call') : t.eligibleCalls ? count(t.eligibleCalls, 'timed call') : 'No timed calls'}</span>
               </span>
               {chosen.has(t.id) ? <Check size={16} weight="bold" /> : <Plus size={16} />}
             </button>
           </li>
         ))}
       </ul>
+      {!rows.length && <p className="muted">No trader matches “{q.trim()}”.</p>}
       <Notice compact />
     </div>
   )
 }
 
 export function YourTraders({ shared }: { shared?: string }) {
-  const { ids: mine } = usePicks()
+  const { ids: mine, sample } = usePicks()
   const [, go] = useLocation()
   const ids = shared ? shared.split(',').map(Number).filter(Number.isInteger) : mine
   const [copied, setCopied] = useState(false)
   const shareUrl = `${location.origin}/s/${idsParam(ids)}`
   return (
     <div className="page narrow">
-      <h1 className="page-title">{shared ? 'A shared set of traders' : 'Your traders'}</h1>
-      <SetSummary ids={ids} />
-      <div className="actions">
-        {shared
-          ? <button type="button" className="btn" onClick={() => { setPicks(ids); go('/you') }}>Use these as my traders</button>
-          : <Link href="/traders" className="btn ghost">Change picks</Link>}
-        {ids.length >= 3 && (
-          <button type="button" className="btn ghost" onClick={() => navigator.clipboard.writeText(shareUrl).then(() => setCopied(true))}>
-            <ShareNetwork size={16} /> {copied ? 'Link copied' : 'Copy share link'}
-          </button>
-        )}
-      </div>
+      <h1 className="page-title">{shared ? 'A shared set of traders' : sample ? 'Sample traders' : 'Your traders'}</h1>
+      {!shared && sample && <p className="muted">A sample set until you pick your own.</p>}
+      <SetSummary ids={ids} actions={empty => (
+        <div className="actions">
+          {shared
+            ? <button type="button" className="btn" onClick={() => { setPicks(ids); go('/you') }}>Use these as my traders</button>
+            : <Link href="/traders" className={`btn${empty ? '' : ' ghost'}`}>{sample ? 'Pick yours' : 'Change picks'}</Link>}
+          {!empty && (
+            <button type="button" className="btn ghost" onClick={() => navigator.clipboard.writeText(shareUrl).then(() => setCopied(true))}>
+              <ShareNetwork size={16} /> {copied ? 'Link copied' : 'Copy share link'}
+            </button>
+          )}
+        </div>
+      )} />
       <Notice compact />
     </div>
   )

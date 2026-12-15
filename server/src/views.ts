@@ -1,4 +1,4 @@
-import { median, outcomes, percent, type Role } from './calls.js'
+import { DAY, median, outcomes, percent, type Role } from './calls.js'
 import { db, getState } from './db.js'
 import { noteVisible } from './evidence.js'
 
@@ -49,6 +49,7 @@ type Page = ReturnType<typeof page>
 const profile = 't.name, t.platform, t.handle, t.profileUrl, t.avatarUrl'
 const market = 'c.assetId, a.name AS assetName, a.symbol, a.assetClass, a.logoUrl, a.isMajor, c.direction'
 const price = 'c.eventId, c.eventTime AS at, c.openPrice AS price, c.openPriceStatus AS priceStatus, c.quoteSymbol'
+const eligible = "c.role NOT IN ('untimed','partial')"
 type Trader = {
   id: number; name: string; platform: string | null; handle: string | null
   profileUrl: string | null; avatarUrl: string | null
@@ -60,7 +61,8 @@ type Member = Omit<Trader, 'id'> & {
 }
 
 export function traders() {
-  return db.prepare(`SELECT t.id, ${profile}, t.audienceCount, count(*) AS callCount
+  return db.prepare(`SELECT t.id, ${profile}, t.audienceCount, count(*) AS callCount,
+      count(*) FILTER (WHERE ${eligible}) AS eligibleCalls
     FROM traders t JOIN calls c ON t.id = c.traderId
     GROUP BY t.id ORDER BY t.name COLLATE NOCASE, t.id`).all()
 }
@@ -108,7 +110,14 @@ function threads(ids: number[]) {
 }
 
 export function thread(id: number) {
-  return threads([id])[0]
+  const row = threads([id])[0]
+  const earlier = db.prepare<[number], { threadId: number; name: string; traderId: number; lagMs: number }>(`
+    SELECT f.eventId AS threadId, t.name, f.traderId, c.eventTime - f.eventTime AS lagMs
+    FROM calls c JOIN json_each(c.threadIds) j JOIN calls f ON f.eventId = j.value
+    JOIN traders t ON t.id = f.traderId
+    WHERE c.eventId = ? AND f.eventTime < c.eventTime
+    ORDER BY f.eventTime DESC, f.eventId LIMIT 1`)
+  return { ...row, first: row.first.map(m => ({ ...m, earlier: earlier.get(m.eventId) ?? null })) }
 }
 
 export function live({ limit, time, id }: Page) {
@@ -165,18 +174,41 @@ export function trader(id: number, p: Page) {
 
 export function pickedSet(traderIds: number[]) {
   const ids = JSON.stringify(traderIds)
-  const rows = db.prepare(`SELECT t.id, ${profile},
+  const picks = 'WITH picks AS (SELECT value FROM json_each(?))'
+  // priorTraderIds is chronological. The first selected trader can differ from the thread's anchor.
+  const prior = '(SELECT value FROM json_each(c.priorTraderIds) WHERE value IN picks ORDER BY key LIMIT 1)'
+  const rows = db.prepare(`${picks}
+    SELECT t.id, ${profile}, count(*) FILTER (WHERE ${eligible}) AS eligibleCalls,
+      count(*) FILTER (WHERE ${eligible} AND ${prior} IS NOT NULL) AS joinedInSet,
       count(*) FILTER (WHERE role='first') AS first, count(*) FILTER (WHERE role='joined') AS joined,
       count(*) FILTER (WHERE role='alone') AS alone, count(*) FILTER (WHERE role='pending') AS pending
     FROM traders t LEFT JOIN calls c ON c.traderId=t.id
-    WHERE t.id IN (SELECT value FROM json_each(?)) GROUP BY t.id`).all(ids) as
-    (Trader & { first: number; joined: number; alone: number; pending: number })[]
-  const members = traderIds.map(id => rows.find(t => t.id === id) ?? missing('traders', id))
-  const { eligibleCalls, repeatedCalls } = db.prepare(`
-    WITH picks AS (SELECT value FROM json_each(?))
-    SELECT count(*) AS eligibleCalls, count(*) FILTER (WHERE EXISTS (
-      SELECT 1 FROM json_each(priorTraderIds) WHERE value IN picks
-    )) AS repeatedCalls FROM calls WHERE traderId IN picks AND role NOT IN ('untimed','partial')`)
-    .get(ids) as { eligibleCalls: number; repeatedCalls: number }
-  return { traderIds, members, overlap: { eligibleCalls, repeatedCalls, repeatPct: percent(repeatedCalls, eligibleCalls) } }
+    WHERE t.id IN picks GROUP BY t.id`).all(ids) as
+    (Trader & { eligibleCalls: number; joinedInSet: number; first: number; joined: number; alone: number; pending: number })[]
+  let eligibleCalls = 0
+  const members = traderIds.map(id => {
+    const { eligibleCalls: count, ...member } = rows.find(t => t.id === id) ?? missing('traders', id)
+    eligibleCalls += count
+    return member
+  })
+  const repeatedCalls = members.reduce((sum, m) => sum + m.joinedInSet, 0)
+  const person = (traderId: number) => ({ traderId, name: members.find(m => m.id === traderId)!.name })
+  const repeats = db.prepare<[string], {
+    threadId: number; symbol: string; direction: number; at: number
+    leaderId: number; followerId: number; lagMs: number; gapPct: number | null
+  }>(`${picks}
+    SELECT c.anchorEventId AS threadId, a.symbol, c.direction, c.eventTime AS at,
+      p.traderId AS leaderId, c.traderId AS followerId, c.eventTime - p.eventTime AS lagMs,
+      CASE WHEN p.eventId = c.anchorEventId THEN c.gapPct
+           WHEN p.openPriceStatus = 'final' AND c.openPriceStatus = 'final'
+             AND p.openPrice > 0 AND c.openPrice > 0 AND p.quoteSymbol != '' AND p.quoteSymbol = c.quoteSymbol
+           THEN 100 * c.direction * (c.openPrice / p.openPrice - 1) END AS gapPct
+    FROM calls c JOIN assets a ON a.id = c.assetId
+    JOIN calls p ON p.traderId = ${prior} AND p.assetId = c.assetId AND p.direction = c.direction
+      AND p.role != 'untimed'
+      AND p.eventTime >= c.eventTime - ${DAY} AND p.eventTime < c.eventTime
+    WHERE c.traderId IN picks AND ${eligible}
+    ORDER BY c.eventTime DESC, c.eventId DESC LIMIT 5`).all(ids)
+    .map(({ leaderId, followerId, ...call }) => ({ ...call, leader: person(leaderId), follower: person(followerId) }))
+  return { traderIds, members, repeats, overlap: { eligibleCalls, repeatedCalls, repeatPct: percent(repeatedCalls, eligibleCalls) } }
 }

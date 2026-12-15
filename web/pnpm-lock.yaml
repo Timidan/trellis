@@ -8,10 +8,10 @@ importers:
 
   .:
     dependencies:
-      '@fontsource-variable/spline-sans':
+      '@fontsource-variable/reddit-mono':
         specifier: ^5.3.1
         version: 5.3.1
-      '@fontsource-variable/spline-sans-mono':
+      '@fontsource-variable/reddit-sans':
         specifier: ^5.3.1
         version: 5.3.1
       '@number-flow/react':
@@ -51,11 +51,11 @@ importers:
 
 packages:
 
-  '@fontsource-variable/spline-sans-mono@5.3.1':
-    resolution: {integrity: sha512-MvYfJVplqIhi70lM5+B5YX7iMrZ72l0273LDaNrx2m04wtK8sVQDH5GiF/HrjCNNtHzM1pwI4N005p5tVGu2KQ==}
+  '@fontsource-variable/reddit-mono@5.3.1':
+    resolution: {integrity: sha512-PWFA+bbmUOwhdtDSK4yvLSmp0jZpvgKQZUZPf7nIUWg2lstFWjAf1oVIQp9H0cxdCB8NTjBuqE+GPDjhRdJZBQ==}
 
-  '@fontsource-variable/spline-sans@5.3.1':
-    resolution: {integrity: sha512-1z9pKzCPjHhjs+nYxCa1+wpjJ1y4bAtVNvzbGHgNd+uid8L31mVBkoTpVQLv+JuWiIuGPHpaOJaNhgWoFK/Hvg==}
+  '@fontsource-variable/reddit-sans@5.3.1':
+    resolution: {integrity: sha512-RxZVR5U1C7D5GOWgE9V1X1EfzFudSEzOg7Oo/2CPxo3nlYAUSddH9S3CTB1EwofBcozrbesVPlV5eTXPo6xVew==}
 
   '@number-flow/react@0.6.2':
     resolution: {integrity: sha512-WjZuV4aA+vhRCgCF+adGLgFVVAJ8vdvq6EchRT2FiBIgElTXtDOA3YgkcMr9UHpvpS9v4H70AB5wZv0D9jc3QA==}
@@ -567,9 +567,9 @@ packages:
 
 snapshots:
 
-  '@fontsource-variable/spline-sans-mono@5.3.1': {}
+  '@fontsource-variable/reddit-mono@5.3.1': {}
 
-  '@fontsource-variable/spline-sans@5.3.1': {}
+  '@fontsource-variable/reddit-sans@5.3.1': {}
 
   '@number-flow/react@0.6.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:

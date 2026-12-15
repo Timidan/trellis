@@ -3,12 +3,12 @@ import { fileURLToPath } from 'node:url'
 import { Resvg } from '@resvg/resvg-js'
 import { idOf, pickedSet, ReadError, setIds, thread } from './views.js'
 
-const fonts = ['SplineSans-Medium.ttf', 'SplineSans-Bold.ttf', 'SplineSansMono-Medium.ttf', 'DejaVuSans.ttf']
+const fonts = ['RedditSans-Medium.ttf', 'RedditSans-Bold.ttf', 'RedditMono-Medium.ttf', 'DejaVuSans.ttf']
   .map(f => fileURLToPath(new URL(`../assets/${f}`, import.meta.url)))
 const origin = process.env.PUBLIC_ORIGIN ?? `http://localhost:${process.env.PORT ?? 3000}`
 const disclosure = 'Data by Centaur. Informational only, not financial advice.'
-// The site's paper palette.
-const C = { ink: '#17150f', muted: '#645f55', line: '#d9d5cc', blue: '#335af7', long: '#0d7a45', short: '#c8312f', dot: '#5d5850' }
+// The site's ice palette.
+const C = { bg: '#e9eeff', ink: '#0e1a45', muted: '#4f5b85', line: '#cdd4ec', blue: '#335af7', long: '#08794a', short: '#c4314a', dot: '#5f6890' }
 
 function escape(s: string) {
   return s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -19,7 +19,7 @@ type Opts = { color?: string; width?: number; weight?: number; mono?: boolean; a
 function text(x: number, y: number, size: number, label: string, o: Opts = {}) {
   const fit = Math.min(size, Math.floor((o.width ?? 1080) / ((o.mono ? 0.62 : 0.56) * Math.max(label.length, 1))))
   return `<text x="${x}" y="${y}" fill="${o.color ?? C.ink}" font-size="${fit}" font-weight="${o.weight ?? 500}"`
-    + ` font-family="${o.mono ? 'Spline Sans Mono' : 'Spline Sans'}, DejaVu Sans" text-anchor="${o.anchor ?? 'start'}">${escape(label)}</text>`
+    + ` font-family="${o.mono ? 'Reddit Mono' : 'Reddit Sans'}, DejaVu Sans" text-anchor="${o.anchor ?? 'start'}">${escape(label)}</text>`
 }
 
 // The site's drifting field, frozen: small blue squares thinning out from the top right corner.
@@ -42,7 +42,8 @@ function threadCard(id: number) {
   const first = t.first.map(m => m.name).join(' + ')
   const priced = t.joined.filter(j => j.gapPct !== null)
   const worse = priced.filter(j => (j.gapPct ?? 0) > 0.005).length
-  const summary = `${first} called ${t.symbol} ${direction.toLowerCase()} first. ${t.joined.length} joined within 24h; ${worse} of ${priced.length} got a worse entry.`
+  const later = t.joined.length
+  const summary = `${first} posted the earliest ${t.symbol} ${direction.toLowerCase()} in the 24 hours before ${later} later call${later === 1 ? '' : 's'}. ${worse} of ${priced.length} got a worse entry.`
   // Plot: time after the first call across, entry gap up (worse) and down (better), as on the call page.
   const X0 = 520, X1 = 1040, MID = 380, HALF = 130
   const m = STEPS.find(s => s >= Math.max(...priced.map(j => Math.abs(j.gapPct ?? 0)), 0.01)) ?? 100
@@ -91,7 +92,7 @@ type Card = ReturnType<typeof card>
 
 export function png({ content }: Card) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">
-    <rect width="1200" height="630" fill="#f3f1ec"/>
+    <rect width="1200" height="630" fill="${C.bg}"/>
     ${field()}
     <g transform="translate(60 44) scale(1.5)" fill="none" stroke="${C.ink}" stroke-width="1.8" stroke-linejoin="round">
       <path d="M12 3 21 12 12 21 3 12Z M7.5 7.5 16.5 16.5 M16.5 7.5 7.5 16.5"/><circle cx="12" cy="3.2" r="2.6" fill="${C.blue}" stroke="none"/>
@@ -99,7 +100,7 @@ export function png({ content }: Card) {
     ${text(108, 80, 32, 'Trellis', { weight: 700 })}${content}
     ${text(60, 600, 20, disclosure, { color: C.muted })}
   </svg>`
-  return new Resvg(svg, { font: { loadSystemFonts: false, fontFiles: fonts, defaultFontFamily: 'Spline Sans' } }).render().asPng()
+  return new Resvg(svg, { font: { loadSystemFonts: false, fontFiles: fonts, defaultFontFamily: 'Reddit Sans' } }).render().asPng()
 }
 
 export function indexPage() {

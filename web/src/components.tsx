@@ -39,11 +39,11 @@ export function PostLink({ person }: { person: Person }) {
   if (person.postUrl) {
     return (
       <a className="post-link" href={person.postUrl} target="_blank" rel="noreferrer noopener">
-        <Platform p={person.platform} /> Post <ArrowSquareOut size={12} />
+        <Platform p={person.platform} /> {person.postUrl.startsWith('https://t.me/c/') ? 'Private Telegram' : 'Post'} <ArrowSquareOut size={12} />
       </a>
     )
   }
-  return <span className="post-link off">{person.sourceState === 'checking' ? 'Post link loading' : 'Post unavailable'}</span>
+  return <span className="post-link off">{person.sourceState === 'checking' ? 'Checking the original post…' : 'Post unavailable'}</span>
 }
 
 /** A term with a short explanation on hover and keyboard focus. */

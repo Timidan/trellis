@@ -17,6 +17,7 @@ export type Person = {
   sourceState: 'available' | 'checking' | 'unavailable'
   postUrl: string | null
   lagMs?: number
+  earlier?: { threadId: number; name: string; traderId: number; lagMs: number } | null
   gapPct?: number | null
 }
 
@@ -68,6 +69,7 @@ export type TraderRow = {
   profileUrl?: string | null
   avatarUrl?: string | null
   audienceCount?: number | null
+  eligibleCalls?: number
 }
 
 export type Role = 'first' | 'joined' | 'alone' | 'pending' | 'tied' | 'partial' | 'untimed'
@@ -106,11 +108,16 @@ export type TraderRecord = {
   nextCursor: string | null
 }
 
-export type SetMember = TraderRow & { first: number; joined: number; alone: number; pending: number }
+export type SetMember = TraderRow & { first: number; joined: number; alone: number; pending: number; joinedInSet?: number }
+export type Repeat = {
+  threadId: number; symbol: string; direction: 1 | -1; at: number; lagMs: number; gapPct: number | null
+  leader: { traderId: number; name: string }; follower: { traderId: number; name: string }
+}
 export type SetResult = {
   traderIds: number[]
   members: SetMember[]
   overlap: { eligibleCalls: number; repeatedCalls: number; repeatPct: number | null }
+  repeats?: Repeat[]
 }
 
 export async function get<T>(path: string): Promise<Envelope<T>> {

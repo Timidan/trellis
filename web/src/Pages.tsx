@@ -29,7 +29,8 @@ export function CallPage({ id }: { id: string }) {
           <Side d={c.direction} />
         </div>
         <p className="muted">
-          {first.name} called it first. {count(c.joined.length, 'trader')} joined within 24 hours.
+          {first.name} posted the earliest {c.symbol} {c.direction > 0 ? 'long' : 'short'} in the 24 hours before {c.joined.length === 1 ? 'the next call' : `these ${c.joined.length} calls`}.
+          {first.earlier && <> <Link href={`/t/${first.earlier.threadId}`}>See {first.earlier.name}&apos;s {c.symbol} {c.direction > 0 ? 'long' : 'short'}, {lagText(first.earlier.lagMs).replace(' later', '')} before {first.name}&apos;s.</Link></>}
           {c.major ? ' One of the most-called assets, so it is left out of the home page headline.' : ''}
         </p>
       </section>
@@ -51,7 +52,7 @@ export function CallPage({ id }: { id: string }) {
       <div className="table-wrap">
         <table className="people">
           <thead>
-            <tr><th>Trader</th><th>When</th><th className="num">Entry</th><th className="num">Against first</th><th>Post</th></tr>
+            <tr><th>Trader</th><th>When</th><th className="num">Entry</th><th className="num">Against first</th><th className="desk-only">Post</th></tr>
           </thead>
           <tbody>
             {[{ p: first, isFirst: true }, ...c.joined.map(p => ({ p, isFirst: false }))].map(({ p, isFirst }) => (
@@ -60,6 +61,7 @@ export function CallPage({ id }: { id: string }) {
                   <Link href={`/traders/${p.traderId}`} className="who">
                     <Face name={p.name} src={p.avatarUrl} size={26} /> <TraderCard id={p.traderId} name={p.name}><span className="ellipsis">{p.name}</span></TraderCard>
                   </Link>
+                  <span className="phone-only block"><PostLink person={p} /></span>
                 </td>
                 <td>{isFirst ? 'First' : `Joined ${lagText(p.lagMs ?? 0)}`}<span className="muted small block">{stamp(p.at)}</span></td>
                 <td className="num">
@@ -67,7 +69,7 @@ export function CallPage({ id }: { id: string }) {
                   {p.priceStatus !== 'final' && <span className="muted small block">price not final</span>}
                 </td>
                 <td className="num">{isFirst ? '–' : gapText(p.gapPct).replace('Entry ', '')}</td>
-                <td><PostLink person={p} /></td>
+                <td className="desk-only"><PostLink person={p} /></td>
               </tr>
             ))}
           </tbody>
@@ -116,7 +118,7 @@ export function TraderPage({ id }: { id: string }) {
         {s.untimed > 0 && <> {count(s.untimed, 'more call')} <Term tip="Inferred by Centaur from later posts, or posted after the fact, so the time of entry is not known.">not timed</Term>.</>}
       </p>
       <Notice compact />
-      <h2 className="section-title">Calls</h2>
+      <h2 className="section-title">{calls.length >= 50 ? `Latest ${calls.length} calls` : 'Calls'}</h2>
       <ul className="rows">
         {calls.map(c => (
           <li key={c.eventId}>
@@ -124,7 +126,8 @@ export function TraderPage({ id }: { id: string }) {
               <AssetMark call={c} size={24} />
               <span className="row-asset">{c.symbol}</span>
               <Side d={c.direction} />
-              <span className={`role role-${c.role}`}>{ROLE[c.role]}{c.role === 'joined' && c.lagMs != null ? ` ${lagText(c.lagMs)}` : ''}</span>
+              <span className={`role role-${c.role}`}>{ROLE[c.role]}{c.role === 'joined' && c.lagMs != null ? ` ${lagText(c.lagMs)}` : ''}
+                <span className="row-sub">{stamp(c.at).replace(' UTC', '')}{c.return7D == null ? '' : ` · 7d ${signed(c.return7D, 1)}`}</span></span>
               <span className="row-gap">{c.role === 'joined' ? gapText(c.gapPct).replace('Entry ', '') : ''}</span>
               <span className="row-ret">{c.return7D == null ? '' : `7d ${signed(c.return7D, 1)}`}</span>
               <span className="row-time">{stamp(c.at).replace(' UTC', '')}</span>

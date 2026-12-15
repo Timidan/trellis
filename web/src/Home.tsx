@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link } from 'wouter'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { useApi, type Call, type Live, type Pairs } from './api'
+import { useApi, type Call, type Live, type Pair, type Pairs } from './api'
 import { AssetMark, Face, Side, Term } from './components'
 import { GapChart } from './Chart'
 import { Backdrop } from './Backdrop'
 import { LogoLoader } from './Logo'
+import { Brand } from './Brands'
 import { AvatarGroup, TraderCard, Track } from './smooth'
 import { ago, count, day, gapText, pct, usePicks } from './format'
 import { PicksRail } from './Picks'
@@ -23,11 +24,15 @@ export function Home() {
   const all = pairs.data.data.pairs
   const majors = [...new Set(all.filter(p => p.major).map(p => p.symbol))]
   const shown = all.filter(p => (assets === 'all' || !p.major) && (who === 'everyone' || picks.has(p.traderId)))
+  const tally = (ps: Pair[]) => ({ worse: ps.filter(p => p.gapPct > 0).length, better: ps.filter(p => p.gapPct < 0).length })
+  const t = tally(shown)
+  const allWorse = Math.round(100 * tally(all).worse / Math.max(all.length, 1))
+  const dotsAre = sample ? 'the sample traders' : 'your traders'
   return (
     <div className="page home">
       <Backdrop mode="dither" />
       <section className="lede">
-        <h1>Trade calls from X and Telegram, timed against whoever called it first.</h1>
+        <h1>Trade calls from <Brand name="X" /> and <Brand name="Telegram" />, timed against whoever called it first.</h1>
         <div className="lede-controls">
           <Track label="Assets" value={assets} onChange={setAssets}
             options={[['cohort', `Without ${majors.join(', ')}`], ['all', 'All assets']]} />
@@ -40,14 +45,17 @@ export function Home() {
         ? <GapChart pairs={shown} picks={picks} />
         : <p className="gc-empty muted">None of these traders joined a priced call in this window.</p>}
       <p className="source muted small">
-        {count(shown.length, 'later call')} on the same asset and side within 24 hours of a first call, {day(data.from)} to {day(data.asOf)}.{' '}
+        {t.worse} worse, {t.better} better and {shown.length - t.worse - t.better} the same, out of {count(shown.length, 'later call')} on the same asset and side within 24 hours of a first call, {day(data.from)} to {day(data.asOf)}.{' '}
+        {assets === 'cohort' && <>Across all assets, {allWorse}% were worse. </>}
+        Blue dots are {dotsAre}; each dot opens its call.{' '}
         {assets === 'cohort' && <><Term tip="These are called more than once a day on average, so nearly every call on them has someone before it and first means little.">{majors.join(', ')} left out</Term>. </>}
         Data by <a href="https://www.centaur.io" target="_blank" rel="noreferrer">Centaur</a>. Informational only, not financial advice.
       </p>
 
       <div className="split">
         <main>
-          <h2 className="section-title">Latest calls with joiners</h2>
+          <h2 className="section-title">Latest calls, all assets and traders</h2>
+          <div className="rows-head" aria-hidden><span>Asset</span><span>Side</span><span>First caller</span><span>Joined within 24h</span><span>Median gap</span><span>Last join</span></div>
           <ul className="rows">
             <AnimatePresence initial={false}>
               {items.map(c => <CallRow key={c.id} call={c} picks={picks} />)}
@@ -63,7 +71,7 @@ export function Home() {
 export function CallRow({ call, picks }: { call: Call; picks: Set<number> }) {
   const first = call.first[0]
   const gaps = call.joined.map(j => j.gapPct).filter((g): g is number => g != null).sort((a, b) => a - b)
-  const median = gaps.length ? gaps[Math.floor(gaps.length / 2)] : null
+  const median = gaps.length ? (gaps[(gaps.length - 1) >> 1] + gaps[gaps.length >> 1]) / 2 : null
   const mine = [first, ...call.joined].some(p => picks.has(p.traderId))
   const reduce = useReducedMotion()
   return (

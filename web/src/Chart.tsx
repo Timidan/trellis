@@ -35,24 +35,28 @@ export function GapChart({ pairs, picks }: { pairs: Pair[]; picks: Set<number> }
   const height = phone ? 380 : 500
   const pad = { top: 18, bottom: 18 }
   const y = (g: number) => pad.top + (HI - g) / (HI - LO) * (height - pad.top - pad.bottom)
-  const step = phone ? 6 : 8.5
-  const r = phone ? 2.4 : 3.3
   const cx = phone ? width * 0.62 : width * 0.6
-
-  const dots = useMemo(() => {
+  const bins = useMemo(() => {
     const bins = new Map<number, Pair[]>()
     for (const p of pairs) {
       const g = Math.min(HI - BIN / 2, Math.max(LO + BIN / 2, p.gapPct))
       const b = Math.floor(g / BIN)
       bins.set(b, [...(bins.get(b) ?? []), p])
     }
-    return [...bins].flatMap(([b, list]) => list
-      .sort((p, q) => q.at - p.at)
-      .map((p, k) => ({
-        p, x: cx + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * step,
-        y: y((b + 0.5) * BIN), out: p.gapPct >= HI || p.gapPct <= LO,
-      })))
-  }, [pairs, cx, step, height]) // eslint-disable-line react-hooks/exhaustive-deps
+    return bins
+  }, [pairs])
+  // Shrink the spacing until the widest row fits between the counts on the left and the right edge.
+  const widest = Math.max(1, ...[...bins.values()].map(l => Math.ceil((l.length - 1) / 2)))
+  const room = Math.min(width - cx - 6, cx - (phone ? 120 : 290))
+  const step = Math.max(2, Math.min(phone ? 6 : 8.5, room / widest))
+  const r = step * 0.39
+
+  const dots = useMemo(() => [...bins].flatMap(([b, list]) => [...list]
+    .sort((p, q) => q.at - p.at)
+    .map((p, k) => ({
+      p, x: cx + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * step,
+      y: y((b + 0.5) * BIN), out: p.gapPct >= HI || p.gapPct <= LO,
+    }))), [bins, cx, step, height]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const worse = pairs.filter(p => p.gapPct > 0).length
   const better = pairs.filter(p => p.gapPct < 0).length
