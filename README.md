@@ -70,9 +70,9 @@ The rules live in `server/src/calls.ts`, and `server/src/calls.test.ts` checks t
 
 - **Called first** counts a trader's calls outside BTC, ETH and ZEC that started a comparison, against all their calls there that had one.
 - **Repeated the pod** counts a member's timed calls that came within 24 hours of another member's call on the same asset and side.
-- **The swap** drops the member who repeats the pod most and adds the trader, from those with at least 8 timed calls and one in the last 30 days, that leaves the pod with the fewest repeats.
+- **The swap** drops the member who repeats the pod most (or, if nobody repeats, the one who called first least). Candidates have at least 8 timed calls, one call in the last 30 days, at least 3 comparable calls outside the majors, and no more than twice the dropped member's timed calls (30 at least), so a busy trader can't lower the rate just by adding calls. Of the 25 who called first most often, it picks the one that leaves the fewest repeats, and only offers a swap that doesn't raise them.
 - **A quorum** forms at the first call that has another member's call on the same asset and side in the 24 hours before it. Members who call it in the next 24 hours join the same quorum.
-- **The record** only counts quorums formed after the pod was made, which the browser stores with the picks. Earlier quorums are listed but not averaged, because a pod picked today with hindsight would flatter them.
+- **The record** only counts quorums formed after the pod was made, which the browser stores with the picks. Each row shows Centaur's entry price for the call that formed the quorum. Earlier quorums are listed but not averaged, because a pod picked today with hindsight would flatter them.
 
 ## Trellis's own API
 

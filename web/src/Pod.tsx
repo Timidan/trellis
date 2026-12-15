@@ -3,7 +3,7 @@ import { Link, useLocation } from 'wouter'
 import { ArrowRight, ShareNetwork } from '@phosphor-icons/react'
 import { useApi, type Person, type Pod, type Quorum } from './api'
 import { AssetMark, Face, Notice, Side, Term } from './components'
-import { ago, count, day, pct, setPicks, signed, usePicks } from './format'
+import { ago, count, day, pct, price, setPicks, signed, usePicks } from './format'
 import { Failure, Loading } from './Home'
 import { AvatarGroup, Track } from './smooth'
 
@@ -16,7 +16,7 @@ export function PodPage({ shared }: { shared?: string }) {
   const mine = usePicks()
   const [, go] = useLocation()
   const ids = shared ? shared.split(',').map(Number).filter(Number.isInteger) : mine.ids
-  const { data, error } = useApi<Pod>(ids.length >= 3 ? `/api/pod?traderIds=${idsParam(ids)}` : null)
+  const { data, error } = useApi<Pod>(ids.length >= 3 ? `/api/pod?traderIds=${idsParam(ids)}` : null, undefined, 120_000)
   const [copied, setCopied] = useState(false)
   const title = shared ? 'A shared pod' : mine.sample ? 'Sample pod' : 'Your pod'
   const actions = (empty: boolean) => (
@@ -46,7 +46,7 @@ export function PodPage({ shared }: { shared?: string }) {
           <span /><span><Term tip={OUTSIDE}>Called first</Term></span><span>Repeated the pod</span>
         </div>
         {pod.members.map(m => (
-          <Link key={m.id} href={`/traders/${m.id}`} className={`pod-row${pod.swap?.drop.traderId === m.id ? ' drop' : ''}`}>
+          <Link key={m.id} href={`/traders/${m.id}`} className={`pod-row${!shared && pod.swap?.drop.traderId === m.id ? ' drop' : ''}`}>
             <span className="pod-who"><Face name={m.name} src={m.avatarUrl} size={30} /><span className="ellipsis">{m.name}</span></span>
             <span className="num">{m.shared ? `${m.firstOut} of ${m.shared}` : '–'}</span>
             <span className="num">{m.eligibleCalls ? `${m.joinedInSet} of ${m.eligibleCalls}` : 'No timed calls'}</span>
@@ -62,7 +62,7 @@ export function PodPage({ shared }: { shared?: string }) {
       {pod.swap && !shared && <Swap pod={pod} />}
       {actions(empty)}
 
-      <Quorums quorums={pod.quorums} since={shared ? null : mine.since} sample={!shared && mine.sample} />
+      <Quorums quorums={pod.quorums} since={shared ? null : mine.since} sample={!shared && mine.sample} shared={!!shared} />
       <Notice compact />
     </div>
   )
@@ -78,16 +78,17 @@ function Swap({ pod }: { pod: Pod }) {
         <ArrowRight size={18} aria-label="for" />
         <span className="pod-who"><Face name={add.name} src={add.avatarUrl} size={34} /><span>{add.name}</span></span>
       </div>
-      <dl className="swap-math">
-        <div><dt>Repeats in the pod</dt><dd>{pct(pod.overlap.repeatPct)} → {pct(after.repeatPct)}</dd></div>
-        <div><dt><Term tip={OUTSIDE}>Called first</Term></dt><dd>{out?.shared ? `${out.firstOut} of ${out.shared}` : '–'} → {add.firstOut} of {add.shared}</dd></div>
-      </dl>
+      <p className="swap-math">
+        Repeats in the pod go from {pod.overlap.repeatedCalls} of {pod.overlap.eligibleCalls} calls ({pct(pod.overlap.repeatPct)})
+        to {after.repeatedCalls} of {after.eligibleCalls} ({pct(after.repeatPct)}).{' '}
+        {add.name} <Term tip={OUTSIDE}>called first</Term> {add.firstOut} of {add.shared} times; {drop.name}, {out?.shared ? `${out.firstOut} of ${out.shared}` : 'never'}.
+      </p>
       <button type="button" className="btn" onClick={() => setPicks(after.traderIds)}>Swap {drop.name} for {add.name}</button>
     </section>
   )
 }
 
-function Quorums({ quorums, since, sample }: { quorums: Quorum[]; since: number | null; sample: boolean }) {
+function Quorums({ quorums, since, sample, shared }: { quorums: Quorum[]; since: number | null; sample: boolean; shared: boolean }) {
   const majors = [...new Set(quorums.filter(q => q.major).map(q => q.symbol))]
   const [assets, setAssets] = useState<'cohort' | 'all'>('cohort')
   const shown = quorums.filter(q => assets === 'all' || !q.major)
@@ -104,8 +105,8 @@ function Quorums({ quorums, since, sample }: { quorums: Quorum[]; since: number 
         )}
       </div>
 
-      <h3 className="quorum-group">{since == null ? 'Record' : `Since you made this pod on ${day(since)}`}</h3>
-      {sample
+      {!shared && <h3 className="quorum-group">{since == null ? 'Record' : `Since you made this pod on ${day(since)}`}</h3>}
+      {shared ? null : sample
         ? <p className="muted small">Pick your own traders to start a record from that moment.</p>
         : record.length === 0
           ? <p className="muted small">No quorum yet. New ones appear here with Centaur&apos;s price when they form.</p>
@@ -138,6 +139,7 @@ function QuorumList({ items }: { items: Quorum[] }) {
             <AvatarGroup people={q.members as unknown as Person[]} picks={new Set()} max={4} />
             <span className="ellipsis">{q.members.map(m => m.name).join(', ')}</span>
           </span>
+          <span className="row-ret d1 entry">{price(q.entry.price, q.entry.quoteSymbol)}</span>
           <span className="row-ret d1">{q.status1D === 'ready' ? `1d ${signed(q.return1D, 1)}` : ''}</span>
           <span className="row-ret">{q.status7D === 'ready' ? `7d ${signed(q.return7D, 1)}` : '7d pending'}</span>
           <span className={`row-time${live ? ' live' : ''}`}>{live ? <>Live<span className="desk-only"> · {ago(q.formedAt, now)}</span></> : day(q.formedAt)}</span>
@@ -154,8 +156,8 @@ function QuorumList({ items }: { items: Quorum[] }) {
 
 /** The newest quorum from the past week, for the home page's pod panel. Nothing when there is none. */
 export function LatestQuorum({ ids }: { ids: number[] }) {
-  const { data } = useApi<Pod>(ids.length >= 3 ? `/api/pod?traderIds=${idsParam(ids)}` : null)
-  const q = data?.data.quorums.find(q => Date.now() - q.formedAt < 7 * DAY)
+  const { data } = useApi<Pod>(ids.length >= 3 ? `/api/pod?traderIds=${idsParam(ids)}` : null, undefined, 120_000)
+  const q = data?.data.quorums.find(q => !q.major && Date.now() - q.formedAt < 7 * DAY)
   if (!q) return null
   const names = q.members.map(m => m.name)
   const who = names.length > 2 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names.join(' and ')
