@@ -37,7 +37,7 @@ export function CallPage({ id }: { id: string }) {
       <div className="call-grid">
         <div className="call-count">
           <NumberFlow className="gc-count" value={worse} />
-          <span className="call-count-label">{priced ? `of ${priced} ${priced < c.joined.length ? 'joins with a price' : priced === 1 ? 'join' : 'joins'} got a worse entry than ${first.name}` : 'No join has a price yet'}</span>
+          <span className="call-count-label">{priced ? `of ${priced} ${priced < c.joined.length ? 'compared joins' : priced === 1 ? 'join' : 'joins'} got a worse entry than ${first.name}` : 'No join was compared'}</span>
           <div className="actions">
             <a className="btn" href={`https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`} target="_blank" rel="noreferrer">
               <XLogo size={16} weight="bold" /> Post on X
