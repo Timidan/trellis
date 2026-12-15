@@ -39,7 +39,9 @@ async function history(full: boolean) {
         for (const t of traders.rows) {
           if (hidden.has(String(t.id))) continue
           const s = t.source
-          trader.run(t.id, t.name, t.slug, s?.platform, s?.handle, s?.profileUrl,
+          // Centaur names some traders UNKNOWN TRADER; their handle says more.
+          const name = s?.handle && (!t.name?.trim() || /^unknown trader$/i.test(t.name.trim())) ? `@${s.handle}` : t.name
+          trader.run(t.id, name, t.slug, s?.platform, s?.handle, s?.profileUrl,
             t.avatarUrl ?? s?.avatarUrl, s?.audienceCount)
         }
         const asset = db.prepare('INSERT OR REPLACE INTO assets VALUES (?, ?, ?, ?, ?, 0)')
