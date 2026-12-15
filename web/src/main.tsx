@@ -2,7 +2,8 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Link, Route, Switch, useLocation } from 'wouter'
 import { Users } from '@phosphor-icons/react'
-import '@fontsource-variable/archivo/wdth.css'
+import '@fontsource-variable/spline-sans'
+import '@fontsource-variable/spline-sans-mono'
 import './styles.css'
 import { Home } from './Home'
 import { CallPage, TraderPage } from './Pages'
@@ -19,7 +20,7 @@ function Header() {
     <header className="top">
       <div className="top-in">
         <Link href="/" className="mark" aria-label="Trellis home">
-          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden><path d="M12 3 21 12 12 21 3 12Z M7.5 7.5 16.5 16.5 M16.5 7.5 7.5 16.5" fill="none" stroke="#fafafa" strokeWidth="1.8" strokeLinejoin="round" /><circle cx="12" cy="3.2" r="2.6" fill="#335af7" /></svg>
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden><path d="M12 3 21 12 12 21 3 12Z M7.5 7.5 16.5 16.5 M16.5 7.5 7.5 16.5" fill="none" className="mark-lattice" strokeWidth="1.8" strokeLinejoin="round" /><circle className="mark-dot" cx="12" cy="3.2" r="2.6" /></svg>
           Trellis
         </Link>
         <nav>{nav('/', 'Latest')}{nav('/traders', 'Traders')}</nav>

@@ -1,15 +1,17 @@
 import { useState } from 'react'
 import { Link } from 'wouter'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useApi, type Call, type Live, type Pairs } from './api'
 import { AssetMark, Face, Side, Term } from './components'
 import { GapChart } from './Chart'
+import { Backdrop } from './Backdrop'
 import { AvatarGroup, TraderCard, Track } from './smooth'
 import { ago, count, day, gapText, pct, usePicks } from './format'
 import { PicksRail } from './Picks'
 
 export function Home() {
-  const { data, error } = useApi<Live>('/api/live?limit=30')
-  const pairs = useApi<Pairs>('/api/pairs')
+  const { data, error } = useApi<Live>('/api/live?limit=30', undefined, 120_000)
+  const pairs = useApi<Pairs>('/api/pairs', undefined, 120_000)
   const { ids, sample } = usePicks()
   const picks = new Set(ids)
   const [assets, setAssets] = useState<'cohort' | 'all'>('cohort')
@@ -22,6 +24,7 @@ export function Home() {
   const shown = all.filter(p => (assets === 'all' || !p.major) && (who === 'everyone' || picks.has(p.traderId)))
   return (
     <div className="page home">
+      <Backdrop mode="dither" />
       <section className="lede">
         <h1>Trade calls from X and Telegram, timed against whoever called it first.</h1>
         <div className="lede-controls">
@@ -45,7 +48,9 @@ export function Home() {
         <main>
           <h2 className="section-title">Latest calls with joiners</h2>
           <ul className="rows">
-            {items.map(c => <CallRow key={c.id} call={c} picks={picks} />)}
+            <AnimatePresence initial={false}>
+              {items.map(c => <CallRow key={c.id} call={c} picks={picks} />)}
+            </AnimatePresence>
           </ul>
         </main>
         <PicksRail />
@@ -59,8 +64,10 @@ export function CallRow({ call, picks }: { call: Call; picks: Set<number> }) {
   const gaps = call.joined.map(j => j.gapPct).filter((g): g is number => g != null).sort((a, b) => a - b)
   const median = gaps.length ? gaps[Math.floor(gaps.length / 2)] : null
   const mine = [first, ...call.joined].some(p => picks.has(p.traderId))
+  const reduce = useReducedMotion()
   return (
-    <li>
+    <motion.li layout={!reduce} initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+      transition={reduce ? { duration: 0 } : { type: 'spring', bounce: 0.15, duration: 0.45 }}>
       <Link href={`/t/${call.id}`} className={`row${mine ? ' mine' : ''}`}>
         <AssetMark call={call} size={26} />
         <span className="row-asset">{call.symbol}</span>
@@ -76,7 +83,7 @@ export function CallRow({ call, picks }: { call: Call; picks: Set<number> }) {
         <span className="row-gap">{median == null ? '–' : gapText(median).replace('Entry ', '')}</span>
         <span className="row-time">{ago(call.lastJoinAt)}</span>
       </Link>
-    </li>
+    </motion.li>
   )
 }
 

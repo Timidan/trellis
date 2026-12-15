@@ -125,18 +125,24 @@ export async function get<T>(path: string): Promise<Envelope<T>> {
 type State<T> = { data?: Envelope<T>; error?: string; loading: boolean }
 
 // `again`: re-read after 35 s while it holds (the server fetches post links every 30 s).
-export function useApi<T>(path: string | null, again?: (data: T) => boolean): State<T> {
+export function useApi<T>(path: string | null, again?: (data: T) => boolean, every?: number): State<T> {
   const [state, setState] = useState<State<T>>({ loading: !!path })
   const [tick, setTick] = useState(0)
+  const [beat, setBeat] = useState(0)
+  useEffect(() => {
+    if (!every) return
+    const t = setInterval(() => { if (!document.hidden) setBeat(n => n + 1) }, every)
+    return () => clearInterval(t)
+  }, [every])
   useEffect(() => {
     if (!path) { setState({ loading: false }); return }
     let live = true
     setState(s => ({ data: s.data, loading: true }))
     get<T>(path)
       .then(data => live && setState({ data, loading: false }))
-      .catch(e => live && setState({ error: String(e.message ?? e), loading: false }))
+      .catch(e => live && setState(s => s.data && beat ? { data: s.data, loading: false } : { error: String(e.message ?? e), loading: false }))
     return () => { live = false }
-  }, [path, tick])
+  }, [path, tick, beat])
   const pending = !!state.data && !!again?.(state.data.data)
   useEffect(() => {
     if (!pending || tick >= 3) return
