@@ -1,4 +1,5 @@
 import { mkdirSync } from 'node:fs'
+import { isMainThread } from 'node:worker_threads'
 import Database from 'better-sqlite3'
 import { chronology, normalizeCalls, type OpenEvent, type Position } from './calls.js'
 
@@ -171,9 +172,11 @@ export function saveHistory(events: OpenEvent[], positions: Position[], full: bo
   setState('headline', { ...headline, excludedAssets: headline.excludedAssetIds.map(id => assets.get(id)) })
 }
 
-// Rebuild once from a completed pre-upgrade snapshot, even when upstream is offline.
-const base = getState<{ appliedTimeRange: Ranges }>('full')
-if (base?.appliedTimeRange && !getState<{ all?: unknown }>('headline')?.all) {
-  const ranges = getState('chronologyAsOf') ? undefined : base.appliedTimeRange
-  db.transaction(() => saveHistory([], [], false, ranges))()
+// Rebuild a pre-upgrade snapshot before listening or starting the sync worker.
+if (isMainThread) {
+  const base = getState<{ appliedTimeRange: Ranges }>('full')
+  if (base?.appliedTimeRange && !getState<{ all?: unknown }>('headline')?.all) {
+    const ranges = getState('chronologyAsOf') ? undefined : base.appliedTimeRange
+    db.transaction(() => saveHistory([], [], false, ranges))()
+  }
 }

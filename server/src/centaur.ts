@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises'
+import { parentPort } from 'node:worker_threads'
 import { db, getState, setState } from './db.js'
 
 const key = process.env.CENTAUR_API_KEY
@@ -12,6 +13,12 @@ const lastBatch = db.prepare<[], number>(
 const last = db.prepare<[], number>('SELECT startedAt FROM attempts ORDER BY startedAt DESC LIMIT 1').pluck()
 const start = db.prepare('INSERT INTO attempts (startedAt, path) VALUES (?, ?)')
 const finish = db.prepare('UPDATE attempts SET status = ? WHERE rowid = ?')
+
+// The ledger and cooldown are shared in SQLite. Authentication stops only until restart.
+export function stopAuth(status: number) {
+  authError = status
+  parentPort?.postMessage(status)
+}
 
 export function usage() {
   const until = getState<number>('cooldownUntil') ?? 0
@@ -73,7 +80,7 @@ async function request<T>(path: string, params: URLSearchParams): Promise<Page<T
   const { status } = response
   finish.run(status, id)
   if (status === 429) setState('cooldownUntil', retryTime(response.headers.get('retry-after')))
-  if (status === 401 || status === 403) authError = status
+  if (status === 401 || status === 403) stopAuth(status)
   if (!response.ok) throw new Error(`${path} HTTP ${status}`)
   const body = await response.json().catch(() => null)
   if (!body?.success || !Array.isArray(body.data?.results) || typeof body.data.meta?.hasMore !== 'boolean') {

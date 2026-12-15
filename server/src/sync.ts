@@ -1,5 +1,6 @@
-import { nextEvidenceAt, read, requests, usage } from './centaur.js'
-import { evidence, evidenceStatus, saveFeedLinks } from './evidence.js'
+import { parentPort, Worker } from 'node:worker_threads'
+import { nextEvidenceAt, read, requests, stopAuth, usage } from './centaur.js'
+import { evidence, evidenceStatus, noteVisible, saveFeedLinks } from './evidence.js'
 import { counts, db, getState, removed, saveHistory, setState, suppress, type Ranges } from './db.js'
 import { DAY, type OpenEvent, type OpenPosition, type Position } from './calls.js'
 
@@ -166,11 +167,9 @@ async function run(name: Job) {
 const due = { full: 0, recent: 0, refresh: 0, feed: 0, evidence: 0 }
 let timer: ReturnType<typeof setTimeout> | undefined
 let busy = false
-let started = false
 
 /** A visitor opened a call with unchecked posts: check them as soon as the read guard allows. */
-export function hurryEvidence() {
-  if (!started) return
+function hurryEvidence() {
   const soon = Math.max(Date.now() + 500, nextEvidenceAt() + 500)
   if (due.evidence <= soon) return
   due.evidence = soon
@@ -188,8 +187,24 @@ async function tick() {
   timer = setTimeout(tick, Math.max(0, Math.min(...Object.values(due)) - Date.now()))
 }
 
-export async function schedule() {
-  started = true
+type EvidenceHint = { eventIds: number[]; hurry: boolean }
+let worker: Worker | undefined
+
+export function startSync() {
+  worker = new Worker(new URL(import.meta.url))
+  worker.on('message', stopAuth)
+}
+
+export function prioritizeEvidence(hint: EvidenceHint) {
+  worker?.postMessage(hint)
+}
+
+// Only the worker owns the schedule, the visible set and the Centaur read guard.
+if (parentPort) {
+  parentPort.on('message', ({ eventIds, hurry }: EvidenceHint) => {
+    for (const id of eventIds) noteVisible(id)
+    if (hurry) hurryEvidence()
+  })
   for (const name of names) {
     const state = getState<SyncState>(name)
     if (state?.lastSuccess && !state.error) due[name] = state.lastSuccess + jobs[name].interval
@@ -200,5 +215,5 @@ export async function schedule() {
     setState('feedSnapshot', null)
     due.feed = 0
   }
-  await tick()
+  void tick()
 }
