@@ -179,7 +179,10 @@ p { margin: 0; }
 }
 @media (max-width: 640px) {
   body { font-size: 15px; }
-  .top nav { display: none; }
+  .top nav { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; border-radius: 0; border-top: 1px solid var(--line);
+    padding: 6px var(--gutter) calc(6px + env(safe-area-inset-bottom)); gap: 6px; }
+  .top nav .nav { flex: 1; text-align: center; padding: 10px 0; font-size: 15px; }
+  body { padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
   .page { padding-top: 24px; }
   .hero { text-align: left; }
   .row { grid-template-columns: 22px minmax(0, 1fr) 46px 22px 28px 92px; gap: 8px; padding: 0 4px; height: 54px; }
