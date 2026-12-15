@@ -45,7 +45,7 @@ export function Traders() {
               <Face name={t.name} src={t.avatarUrl} size={30} />
               <span className="pick-name">
                 <span className="ellipsis">{t.name}</span>
-                <span className="muted small ellipsis">{t.handle ? `@${t.handle} · ` : ''}{t.eligibleCalls === undefined ? count(t.callCount, 'call') : t.eligibleCalls ? count(t.eligibleCalls, 'timed call') : 'No timed calls'}</span>
+                <span className="muted small ellipsis">{t.handle && t.name !== `@${t.handle}` ? `@${t.handle} · ` : ''}{t.eligibleCalls === undefined ? count(t.callCount, 'call') : t.eligibleCalls ? count(t.eligibleCalls, 'timed call') : 'No timed calls'}</span>
               </span>
               {chosen.has(t.id) ? <Check size={16} weight="bold" /> : <Plus size={16} />}
             </button>
