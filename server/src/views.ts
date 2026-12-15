@@ -2,6 +2,7 @@ import { DAY, median, outcomes, percent, type Role } from './calls.js'
 import { db, getState } from './db.js'
 import { noteVisible } from './evidence.js'
 import { clusterQuorums } from './quorums.js'
+import { hurryEvidence } from './sync.js'
 
 export class ReadError extends Error {
   constructor(public status: 400 | 404 | 410 | 503, public code: string, message: string) { super(message) }
@@ -91,6 +92,7 @@ function threads(ids: number[]) {
       logoUrl: string | null; direction: number; isMajor: number; partial: number
       anchorEventId: number | null; lagMs: number; gapPct: number | null
     })[]
+  if (rows.some(r => r.sourceState === 'checking')) hurryEvidence()
   const groups = new Map<number, Thread>()
   for (const { id, assetId, symbol, assetName, assetClass, logoUrl, direction, isMajor, partial,
     anchorEventId, lagMs, gapPct, ...member } of rows) {

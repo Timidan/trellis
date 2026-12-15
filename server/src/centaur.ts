@@ -37,6 +37,9 @@ const reserve = db.transaction((path: string) => {
   return start.run(Date.now(), path).lastInsertRowid
 })
 
+/** The earliest time the read guard allows the next post check. */
+export const nextEvidenceAt = () => (lastBatch.get() ?? 0) + 15_000
+
 function retryTime(header: string | null) {
   const now = Date.now()
   if (header && /^\d+$/.test(header)) return now + Number(header) * 1000

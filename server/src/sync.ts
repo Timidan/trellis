@@ -1,4 +1,4 @@
-import { read, requests, usage } from './centaur.js'
+import { nextEvidenceAt, read, requests, usage } from './centaur.js'
 import { evidence, evidenceStatus, saveFeedLinks } from './evidence.js'
 import { counts, db, getState, removed, saveHistory, setState, suppress, type Ranges } from './db.js'
 import { DAY, type OpenEvent, type OpenPosition, type Position } from './calls.js'
@@ -163,8 +163,33 @@ async function run(name: Job) {
   if (requests > before || error) console.log(name, { ...metrics(), error })
 }
 
+const due = { full: 0, recent: 0, refresh: 0, feed: 0, evidence: 0 }
+let timer: ReturnType<typeof setTimeout> | undefined
+let busy = false
+let started = false
+
+/** A visitor opened a call with unchecked posts: check them as soon as the read guard allows. */
+export function hurryEvidence() {
+  if (!started) return
+  const soon = Math.max(Date.now() + 500, nextEvidenceAt() + 500)
+  if (due.evidence <= soon) return
+  due.evidence = soon
+  if (!busy) { clearTimeout(timer); timer = setTimeout(tick, soon - Date.now()) }
+}
+
+async function tick() {
+  busy = true
+  for (const name of names) {
+    if (Date.now() < due[name]) continue
+    due[name] = Date.now() + jobs[name].interval
+    await run(name)
+  }
+  busy = false
+  timer = setTimeout(tick, Math.max(0, Math.min(...Object.values(due)) - Date.now()))
+}
+
 export async function schedule() {
-  const due = { full: 0, recent: 0, refresh: 0, feed: 0, evidence: 0 }
+  started = true
   for (const name of names) {
     const state = getState<SyncState>(name)
     if (state?.lastSuccess && !state.error) due[name] = state.lastSuccess + jobs[name].interval
@@ -174,14 +199,6 @@ export async function schedule() {
     db.exec('UPDATE feed SET postUrl=NULL')
     setState('feedSnapshot', null)
     due.feed = 0
-  }
-  async function tick() {
-    for (const name of names) {
-      if (Date.now() < due[name]) continue
-      due[name] = Date.now() + jobs[name].interval
-      await run(name)
-    }
-    setTimeout(tick, Math.max(0, Math.min(...Object.values(due)) - Date.now()))
   }
   await tick()
 }

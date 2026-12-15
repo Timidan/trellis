@@ -152,8 +152,9 @@ export function useApi<T>(path: string | null, again?: (data: T) => boolean, eve
   }, [path, tick, beat])
   const pending = !!state.data && !!again?.(state.data.data)
   useEffect(() => {
-    if (!pending || tick >= 3) return
-    const t = setTimeout(() => setTick(n => n + 1), 35_000)
+    // Posts are checked within seconds of a visit, or up to 15 s later when Centaur reads are spaced out.
+    if (!pending || tick >= 10) return
+    const t = setTimeout(() => setTick(n => n + 1), 4_000)
     return () => clearTimeout(t)
   }, [pending, tick])
   return state
