@@ -9,7 +9,7 @@ import { Home } from './Home'
 import { CallPage, TraderPage } from './Pages'
 import { Traders } from './Picks'
 import { PodPage } from './Pod'
-import { usePicks } from './format'
+import { usePicks, useTitle } from './format'
 import { Logo } from './Logo'
 
 function Header() {
@@ -43,6 +43,11 @@ function Centaur() {
   )
 }
 
+function NotFound() {
+  useTitle('Page not found | Trellis')
+  return <div className="page"><p>Page not found. <Link href="/">Back to the latest calls</Link>.</p></div>
+}
+
 function App() {
   return (
     <>
@@ -55,7 +60,7 @@ function App() {
         <Route path="/traders/:id">{p => <TraderPage id={p.id} />}</Route>
         <Route path="/you">{() => <PodPage />}</Route>
         <Route path="/s/:ids">{p => <PodPage shared={p.ids} />}</Route>
-        <Route><div className="page"><p>Page not found. <Link href="/">Back to the latest calls</Link>.</p></div></Route>
+        <Route component={NotFound} />
       </Switch>
       </div>
       <footer className="foot">

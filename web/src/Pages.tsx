@@ -2,7 +2,7 @@ import { Link } from 'wouter'
 import { ArrowSquareOut, XLogo } from '@phosphor-icons/react'
 import { useApi, type Call, type TraderCall, type TraderRecord } from './api'
 import { AssetMark, Face, Notice, Platform, PostLink, Side, Term } from './components'
-import { count, gapText, lagText, pct, price, setPicks, signed, stamp, usePicks } from './format'
+import { count, gapText, lagText, pct, price, setPicks, signed, stamp, usePicks, useTitle } from './format'
 import { Failure, Loading } from './Home'
 import { CopyButton, TraderCard } from './smooth'
 import { CallPlot } from './Chart'
@@ -12,6 +12,7 @@ export function CallPage({ id }: { id: string }) {
   const { data, error, gaveUp } = useApi<Call>(`/api/threads/${encodeURIComponent(id)}`,
     c => [...c.first, ...c.joined].some(m => m.sourceState === 'checking'))
   const picks = new Set(usePicks().ids)
+  useTitle(data && `${data.data.assetName} · ${data.data.direction > 0 ? 'Long' : 'Short'} | Trellis`)
   if (error) return <Failure message={error} />
   if (!data) return <Loading />
   const c = data.data
@@ -91,6 +92,7 @@ const ROLE: Record<TraderCall['role'], string> = {
 export function TraderPage({ id }: { id: string }) {
   const { data, error } = useApi<TraderRecord>(`/api/traders/${encodeURIComponent(id)}?limit=50`)
   const mine = usePicks()
+  useTitle(data && `${data.data.trader.name} | Trellis`)
   if (error) return <Failure message={error} />
   if (!data) return <Loading />
   const { trader: t, stats: s, calls } = data.data

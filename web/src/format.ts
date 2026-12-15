@@ -1,4 +1,9 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
+
+// Client-side navigation keeps the first page's <title>, so each page sets its own once it knows it.
+export function useTitle(title: string | undefined) {
+  useEffect(() => { if (title) document.title = title }, [title])
+}
 
 const H = 3_600_000
 

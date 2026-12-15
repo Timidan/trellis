@@ -8,7 +8,7 @@ import { Backdrop } from './Backdrop'
 import { LogoLoader } from './Logo'
 import { Brand } from './Brands'
 import { AvatarGroup, TraderCard, Track } from './smooth'
-import { ago, count, day, gapText, lagText, usePicks } from './format'
+import { ago, count, day, gapText, lagText, usePicks, useTitle } from './format'
 import { PodRail } from './Pod'
 
 type Example = { call: Call; first: Person; join: Person & { gapPct: number } }
@@ -47,6 +47,7 @@ function How({ ex }: { ex?: Example }) {
 }
 
 export function Home() {
+  useTitle('Trellis: who called it first')
   const { data, error } = useApi<Live>('/api/live?limit=30', undefined, 120_000)
   const pairs = useApi<Pairs>('/api/pairs', undefined, 120_000)
   const ex = data && example(data.data.items)

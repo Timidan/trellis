@@ -3,11 +3,12 @@ import { Link } from 'wouter'
 import { Check, Plus, MagnifyingGlass } from '@phosphor-icons/react'
 import { useApi, type TraderRow } from './api'
 import { Face, Notice } from './components'
-import { count, setPicks, usePicks } from './format'
+import { count, setPicks, usePicks, useTitle } from './format'
 import { Failure, Loading } from './Home'
 
 export function Traders() {
   const { data, error } = useApi<TraderRow[]>('/api/traders')
+  useTitle('Build your pod | Trellis')
   const { ids, sample } = usePicks()
   const [q, setQ] = useState('')
   const chosen = useMemo(() => new Set(sample ? [] : ids), [ids, sample])

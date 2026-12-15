@@ -3,7 +3,7 @@ import { Link, useLocation } from 'wouter'
 import { ArrowRight, ShareNetwork } from '@phosphor-icons/react'
 import { useApi, type Person, type Pod, type Quorum } from './api'
 import { AssetMark, Face, Notice, Side, Term } from './components'
-import { ago, count, day, pct, price, setPicks, signed, usePicks } from './format'
+import { ago, count, day, pct, price, setPicks, signed, usePicks, useTitle } from './format'
 import { Failure, Loading } from './Home'
 import { AvatarGroup, Track } from './smooth'
 
@@ -19,6 +19,7 @@ export function PodPage({ shared }: { shared?: string }) {
   const { data, error } = useApi<Pod>(ids.length >= 3 ? `/api/pod?traderIds=${idsParam(ids)}` : null, undefined, 120_000)
   const [copied, setCopied] = useState(false)
   const title = shared ? 'A shared pod' : mine.sample ? 'Sample pod' : 'Your pod'
+  useTitle(`${title} | Trellis`)
   const actions = (empty: boolean) => (
     <div className="actions">
       {shared
