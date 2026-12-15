@@ -1,53 +1,51 @@
 import { existsSync } from 'node:fs'
 import { serveStatic } from '@hono/node-server/serve-static'
-import { Hono } from 'hono'
-import { db, listCalls, listFeed, listTraders } from './db.js'
+import { Hono, type Context } from 'hono'
+import { getState } from './db.js'
 import { status } from './sync.js'
+import { card, png, sharePage } from './share.js'
+import { idOf, live, page, pickedSet, ReadError, setIds, thread, trader, traders } from './views.js'
 
 export const app = new Hono()
 
-app.use('/api/*', async (c, next) => {
-  c.header('Cache-Control', 'public, max-age=60')
+for (const path of ['/api/*', '/t/*', '/s/*', '/og/*']) app.use(path, async (c, next) => {
+  c.header('Cache-Control', 'no-store')
+  if (!getState('chronologyAsOf') && c.req.path !== '/api/status') {
+    throw new ReadError(503, 'NOT_READY', 'Waiting for the first sync.')
+  }
   await next()
 })
 
-function positive(input: string) {
-  return /^\d+$/.test(input) && Number.isSafeInteger(Number(input)) && Number(input) > 0
+function reply(c: Context, data: unknown, stale = status().stale) {
+  const from = getState<number>('historyFrom')
+  const asOf = getState<number>('chronologyAsOf')
+  return c.json({ from, asOf, stale, data }, asOf ? 200 : 503)
 }
 
-app.get('/api/status', c => c.json(status()))
-app.get('/api/traders', c => c.json(listTraders()))
-app.get('/api/assets', c => c.json(db.prepare('SELECT * FROM assets ORDER BY id').all()))
-
-app.get('/api/traders/:id/calls', c => {
-  const id = c.req.param('id')
-  const limit = c.req.query('limit')
-  if (!positive(id) || (limit !== undefined && !positive(limit))) {
-    return c.json({ error: 'Expected a positive trader ID and limit' }, 400)
-  }
-  return c.json(listCalls([Number(id)], 0, Number(limit ?? -1), false))
+app.get('/api/status', c => {
+  const state = status()
+  return reply(c, state, state.stale)
 })
+app.get('/api/live', c => reply(c, live(page(c.req.query()))))
+app.get('/api/threads/:id', c => reply(c, thread(idOf(c.req.param('id')))))
+app.get('/api/traders', c => reply(c, traders()))
+app.get('/api/traders/:id', c => reply(c, trader(idOf(c.req.param('id')), page(c.req.query()))))
+app.get('/api/set', c => reply(c, pickedSet(setIds(c.req.query('traderIds') ?? ''))))
 
-app.get('/api/calls', c => {
-  const ids = c.req.query('traderIds')?.split(',')
-  const from = c.req.query('since') ?? '0'
-  const since = /^\d+$/.test(from) ? Number(from) : Date.parse(from)
-  if (!ids?.every(positive) || !Number.isSafeInteger(since)) {
-    return c.json({ error: 'Expected comma-separated trader IDs and an ISO or millisecond timestamp' }, 400)
-  }
-  return c.json(listCalls(ids.map(Number), since, -1, true))
+app.get('/t/:id', c => c.html(sharePage(card('t', c.req.param('id')))))
+app.get('/s/:ids', c => c.html(sharePage(card('s', c.req.param('ids')))))
+app.get('/og/:kind/:file', c => {
+  const { kind, file } = c.req.param()
+  if (!file.endsWith('.png')) return c.notFound()
+  return c.body(new Uint8Array(png(card(kind, file.slice(0, -4)))), 200, { 'Content-Type': 'image/png' })
 })
-
-app.get('/api/feed', c => {
-  const limit = c.req.query('limit') ?? '100'
-  if (!positive(limit)) return c.json({ error: 'Expected a positive limit' }, 400)
-  return c.json(listFeed(Number(limit)))
+app.all('/api/*', c => c.notFound())
+app.onError((e, c) => {
+  if (e instanceof ReadError) return c.json({ error: e.code, message: e.message }, e.status)
+  return c.json({ error: 'INTERNAL_ERROR', message: 'Internal server error.' }, 500)
 })
-
-app.all('/api/*', c => c.json({ error: 'Not found' }, 404))
-app.onError((_e, c) => c.json({ error: 'Internal server error' }, 500))
 if (existsSync('web/dist')) {
   app.use('*', serveStatic({ root: 'web/dist' }))
   app.get('*', serveStatic({ path: 'web/dist/index.html' }))
 }
-app.notFound(c => c.json({ error: 'Not found' }, 404))
+app.notFound(c => c.json({ error: 'NOT_FOUND', message: 'Page not found.' }, 404))

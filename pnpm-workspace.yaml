@@ -2,3 +2,6 @@ storeDir: node_modules/.pnpm-store
 allowBuilds:
   better-sqlite3: false
   esbuild: false
+minimumReleaseAgeExclude:
+  - '@hono/node-server@2.1.12'
+  - hono@5.0.3

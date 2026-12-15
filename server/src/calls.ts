@@ -1,3 +1,6 @@
+export const DAY = 86_400_000
+export const majors = new Map([[1, 'BTC'], [10, 'ETH'], [98, 'SOL']])
+
 type Trade = { id: number; traderId: number; assetId: number; direction: 'long' | 'short' }
 
 export type OpenEvent = Trade & {
@@ -12,6 +15,9 @@ export type OpenEvent = Trade & {
 
 type Performance = { status: string; returnPercentage: number | null } | null
 export type Position = Trade & {
+  openAt?: string
+  openPrice?: number | null
+  quoteSymbol?: string | null
   openPriceStatus: 'final' | 'provisional' | null
   timeBasedPerformances: Record<'1D' | '7D' | '30D', Performance>
 }
@@ -22,7 +28,7 @@ function value(window: Performance) {
     ? window.returnPercentage : null
 }
 
-export function normalizeCalls(events: OpenEvent[], positions: Position[]) {
+export function normalizeCalls(events: OpenEvent[], positions: Position[], asOf = Date.now()) {
   const byId = new Map(positions.map(p => [p.id, p]))
   const lastKept = new Map<string, number>()
   const calls = []
@@ -40,23 +46,110 @@ export function normalizeCalls(events: OpenEvent[], positions: Position[]) {
       exclusions.conflict++
       continue
     }
-    const key = `${e.traderId}/${e.assetId}/${e.direction}`
-    if (time - (lastKept.get(key) ?? -Infinity) < 86_400_000) {
+    const key = `${e.traderId}/${e.assetId}/${e.direction}/${e.assumed || e.retrospective}`
+    if (time - (lastKept.get(key) ?? -Infinity) < DAY) {
       exclusions.collapsed24h++
       continue
     }
     lastKept.set(key, time)
     const { '1D': d1, '7D': d7, '30D': d30 } = p.timeBasedPerformances
+    const openAt = p.openAt ? Date.parse(p.openAt) : time
+    const return7D = asOf - openAt >= 7 * DAY ? value(d7) : null
     if (e.retrospective) exclusions.retrospective++
-    else if (value(d7) === null) exclusions.missing7D++
+    else if (return7D === null) exclusions.missing7D++
     calls.push({
       eventId: e.id, positionId: p.id, messageId: e.messageId, traderId: e.traderId,
       assetId: e.assetId, direction: e.direction === 'long' ? 1 : -1, eventTime: time,
       assumed: e.assumed, retrospective: e.retrospective, openPriceStatus: p.openPriceStatus,
+      openAt, openPrice: p.openPrice ?? null, quoteSymbol: p.quoteSymbol ?? null,
       status1D: d1?.status ?? null, return1D: value(d1),
-      status7D: d7?.status ?? null, return7D: value(d7),
+      status7D: d7?.status ?? null, return7D,
       status30D: d30?.status ?? null, return30D: value(d30),
     })
   }
   return { calls, exclusions }
+}
+
+type Call = ReturnType<typeof normalizeCalls>['calls'][number]
+export type Role = 'untimed' | 'partial' | 'tied' | 'first' | 'joined' | 'alone' | 'pending'
+type TimedCall = Call & {
+  role: Role; anchorEventId: number | null; lagMs: number | null; gapPct: number | null
+  partial: boolean; priorTraderIds: number[]; threadIds: number[]
+}
+
+function priced(c: Call): c is Call & { openPrice: number } {
+  return c.openPriceStatus === 'final' && Number.isFinite(c.openPrice) && c.openPrice! > 0
+}
+
+export function percent(n: number, total: number) {
+  return total ? 100 * n / total : null
+}
+
+export function median(values: number[]) {
+  if (!values.length) return null
+  values.sort((a, b) => a - b)
+  return (values[(values.length - 1) >> 1] + values[values.length >> 1]) / 2
+}
+
+export function outcomes(values: number[]) {
+  return { scored: values.length, winRate: percent(values.filter(v => v > 0).length, values.length) }
+}
+
+// Input is ordered by (time, event ID). Every live caller stays in the rolling window,
+// including callers that have already joined a different thread.
+export function chronology(rows: Call[], from: number, asOf: number) {
+  const windows = new Map<number, TimedCall[]>()
+  const calls = rows.map((row): TimedCall => {
+    const c: TimedCall = { ...row, role: 'untimed', anchorEventId: null, lagMs: null, gapPct: null,
+      partial: false, priorTraderIds: [], threadIds: [] }
+    if (c.assumed || c.retrospective) return c
+    const key = c.direction * c.assetId
+    const recent = (windows.get(key) ?? []).filter(p => c.eventTime - p.eventTime <= DAY)
+    windows.set(key, [...recent, c])
+    const prior = recent.filter(p => p.traderId !== c.traderId && p.eventTime < c.eventTime)
+    const first = prior[0]
+    c.partial = (first ?? c).eventTime < from + DAY
+    if (!first) {
+      const tie = recent.find(p => p.eventTime === c.eventTime && !p.anchorEventId)
+      c.role = c.partial ? 'partial' : tie ? 'tied' : asOf - c.eventTime < DAY ? 'pending' : 'alone'
+      if (tie) tie.role = c.role
+      return c
+    }
+
+    const anchors = prior.filter(p => p.eventTime === first.eventTime)
+    c.role = c.partial ? 'partial' : 'joined'
+    c.priorTraderIds = [...new Set(prior.map(p => p.traderId))]
+    c.lagMs = c.eventTime - first.eventTime
+    c.anchorEventId = first.eventId
+    c.threadIds.push(first.eventId)
+    for (const anchor of anchors) {
+      if (!anchor.threadIds.includes(first.eventId)) anchor.threadIds.push(first.eventId)
+      if (anchor.role === 'alone' || anchor.role === 'pending') anchor.role = 'first'
+    }
+    if (anchors.length === 1 && first.role !== 'tied' && priced(first) && priced(c) && first.quoteSymbol &&
+        first.quoteSymbol === c.quoteSymbol) {
+      c.gapPct = 100 * c.direction * (c.openPrice / first.openPrice - 1)
+    }
+    return c
+  })
+
+  const eligible = calls.filter(c => c.role !== 'untimed')
+  const cohort = eligible.filter(c => !c.partial && !majors.has(c.assetId))
+  const joined = cohort.filter(c => c.role === 'joined')
+  const gaps = joined.flatMap(c => c.gapPct ?? [])
+  const worse = gaps.filter(gap => gap > 0).length
+  const headline = {
+    excludedAssetIds: [...majors.keys()], joins: joined.length, pricedPairs: gaps.length,
+    worsePairs: worse, worsePct: percent(worse, gaps.length), medianGapPct: median(gaps),
+    first7D: outcomes(cohort.filter(c => c.role === 'first').flatMap(c => c.return7D ?? [])),
+    joined7D: outcomes(joined.flatMap(c => c.return7D ?? [])),
+  }
+  const counts = {
+    eligibleCalls: eligible.length, traders: new Set(eligible.map(c => c.traderId)).size,
+    joins: eligible.filter(c => c.anchorEventId).length,
+    threads: new Set(eligible.flatMap(c => c.threadIds)).size,
+    untimed: calls.length - eligible.length, partial: eligible.filter(c => c.partial).length,
+    tied: eligible.filter(c => c.role === 'tied').length,
+  }
+  return { calls, headline, counts }
 }

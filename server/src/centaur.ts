@@ -5,6 +5,10 @@ const key = process.env.CENTAUR_API_KEY
 let authError: string | number | null = key ? null : 'Missing CENTAUR_API_KEY'
 export let requests = 0
 const count = db.prepare<[number], number>('SELECT count(*) FROM attempts WHERE startedAt > ?').pluck()
+const evidenceCount = db.prepare<[number], number>(
+  "SELECT count(*) FROM attempts WHERE startedAt > ? AND path IN ('/messages','/positions/query')").pluck()
+const lastBatch = db.prepare<[], number>(
+  "SELECT startedAt FROM attempts WHERE path IN ('/messages','/positions/query') ORDER BY startedAt DESC LIMIT 1").pluck()
 const last = db.prepare<[], number>('SELECT startedAt FROM attempts ORDER BY startedAt DESC LIMIT 1').pluck()
 const start = db.prepare('INSERT INTO attempts (startedAt, path) VALUES (?, ?)')
 const finish = db.prepare('UPDATE attempts SET status = ? WHERE rowid = ?')
@@ -13,6 +17,7 @@ export function usage() {
   const until = getState<number>('cooldownUntil') ?? 0
   return {
     requestsLastHour: count.get(Date.now() - 3_600_000)!,
+    evidenceRequestsLastHour: evidenceCount.get(Date.now() - 3_600_000)!,
     cooldownUntil: until > Date.now() ? until : null, authError,
   }
 }
@@ -21,7 +26,14 @@ const reserve = db.transaction((path: string) => {
   const state = usage()
   if (authError) throw new Error('Centaur authentication stopped')
   if (state.cooldownUntil) throw new Error('Centaur cooldown active')
-  if (state.requestsLastHour >= 700) throw new Error('Local hourly limit reached')
+  if (state.requestsLastHour >= 650) throw new Error('Local hourly limit reached')
+  if (path === '/messages' || path === '/positions/query') {
+    // Leave the planned 104-request reserve for core syncs, including during restarts.
+    if (state.evidenceRequestsLastHour >= 120 || state.requestsLastHour >= 650 - 104 ||
+        Date.now() - (lastBatch.get() ?? 0) < 15_000) {
+      throw new Error('Evidence refresh deferred')
+    }
+  }
   return start.run(Date.now(), path).lastInsertRowid
 })
 
@@ -78,8 +90,9 @@ export async function read<T>(path: string, params: Record<string, string> = {},
     rows.push(...results)
     appliedTimeRange ??= meta.appliedTimeRange
     // A scroll-back starts from the newest page. Change polls advance with each page.
-    if (mode === 'since' || !token) token = meta.nextCursor
-    if (!meta.hasMore || firstOnly) return { rows, appliedTimeRange, token }
+    if (mode === 'since') token = meta.nextCursor ?? token ?? query.get('since')
+    else if (!token) token = meta.nextCursor
+    if (!meta.hasMore || firstOnly) return { rows, appliedTimeRange, token, hasMore: meta.hasMore }
     if (!meta.nextCursor || seen.has(meta.nextCursor)) throw new Error(`${path} invalid or repeated cursor`)
     seen.add(meta.nextCursor)
     query.set(mode, meta.nextCursor)

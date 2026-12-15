@@ -1,0 +1,19 @@
+services:
+  trellis-web:
+    build: .
+    container_name: trellis-web
+    env_file: .env.local
+    environment:
+      HOST: 0.0.0.0
+      PUBLIC_ORIGIN: https://trellis.timidan.xyz
+    volumes:
+      - ./data:/app/data
+    networks:
+      - public_proxy
+    restart: unless-stopped
+    cpus: 1
+    mem_limit: 512m
+
+networks:
+  public_proxy:
+    external: true

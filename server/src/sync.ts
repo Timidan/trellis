@@ -1,6 +1,7 @@
 import { read, requests, usage } from './centaur.js'
-import { counts, db, getState, saveHistory, setState } from './db.js'
-import type { OpenEvent, OpenPosition, Position } from './calls.js'
+import { evidence, evidenceStatus, saveFeedLinks } from './evidence.js'
+import { counts, db, getState, removed, saveHistory, setState, suppress, type Ranges } from './db.js'
+import { DAY, type OpenEvent, type OpenPosition, type Position } from './calls.js'
 
 type Trader = {
   id: number; name: string; slug: string | null; avatarUrl: string | null
@@ -10,40 +11,57 @@ type Trader = {
   } | null
 }
 type Asset = { id: number; name: string; symbol: string; resolvedAssetClass: string; logoUrl: string | null }
-type Item = { assetId: number; direction: 'long' | 'short'; type?: string }
+type Item = { id: number; positionId: number; traderId: number; assetId: number; direction: 'long' | 'short'; type: string }
 type Group = {
-  id: string; writtenAt: string; trader: { id: number }; source: { platform: string; url: string | null }
-  events: Item[]; views: Item[]
+  id: string; writtenAt: string; trader: { id: number }; source: { platform: string; url: string | null; identity: { handle: string | null } }
+  events: Item[]
 }
 
 async function history(full: boolean) {
-  if (!full && !getState<SyncState>('full')?.lastSuccess) throw new Error('Awaiting first full sync')
+  if (!full && !getState('chronologyAsOf')) throw new Error('Awaiting first full sync')
   const events = await read<OpenEvent>('/events', { types: 'open' }, !full)
   const positions = await read<Position>('/positions', {}, !full)
   const traders = full ? await read<Trader>('/traders') : null
   const assets = full ? await read<Asset>('/assets') : null
-  const book = full ? null : await read<OpenPosition>('/positions/open')
+  const appliedTimeRange = { events: events.appliedTimeRange, positions: positions.appliedTimeRange } as Ranges
   return {
-    appliedTimeRange: { events: events.appliedTimeRange, positions: positions.appliedTimeRange },
+    appliedTimeRange,
     save() {
-      saveHistory(events.rows, positions.rows, full)
       if (traders && assets) {
+        const ids = new Set(traders.rows.map(t => t.id))
+        for (const id of db.prepare<[], number>('SELECT id FROM traders').pluck().all()) {
+          if (!ids.has(id)) suppress.run('traders', String(id))
+        }
+        const hidden = removed('traders')
         db.exec('DELETE FROM traders; DELETE FROM assets')
         const trader = db.prepare('INSERT OR REPLACE INTO traders VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
         for (const t of traders.rows) {
+          if (hidden.has(String(t.id))) continue
           const s = t.source
           trader.run(t.id, t.name, t.slug, s?.platform, s?.handle, s?.profileUrl,
             t.avatarUrl ?? s?.avatarUrl, s?.audienceCount)
         }
-        const asset = db.prepare('INSERT OR REPLACE INTO assets VALUES (?, ?, ?, ?, ?)')
+        const asset = db.prepare('INSERT OR REPLACE INTO assets VALUES (?, ?, ?, ?, ?, 0)')
         for (const a of assets.rows) asset.run(a.id, a.name, a.symbol, a.resolvedAssetClass, a.logoUrl)
+        db.exec('DELETE FROM feed WHERE traderId NOT IN (SELECT id FROM traders)')
       }
-      if (book) {
-        db.exec('DELETE FROM openPositions')
-        const open = db.prepare('INSERT OR REPLACE INTO openPositions VALUES (?, ?, ?, ?, ?)')
-        for (const p of book.rows) {
-          open.run(p.id, p.traderId, p.assetId, p.direction === 'long' ? 1 : -1, p.currentReturnPercentage)
-        }
+      saveHistory(events.rows, positions.rows, full, appliedTimeRange)
+    },
+  }
+}
+
+async function refresh() {
+  const book = await read<OpenPosition>('/positions/open')
+  return {
+    appliedTimeRange: book.appliedTimeRange,
+    save() {
+      db.exec('DELETE FROM openPositions')
+      const hidden = removed('traders')
+      const positions = removed('positions')
+      const open = db.prepare('INSERT OR REPLACE INTO openPositions VALUES (?, ?, ?, ?, ?)')
+      for (const p of book.rows) {
+        if (hidden.has(String(p.traderId)) || positions.has(String(p.id))) continue
+        open.run(p.id, p.traderId, p.assetId, p.direction === 'long' ? 1 : -1, p.currentReturnPercentage)
       }
     },
   }
@@ -51,24 +69,50 @@ async function history(full: boolean) {
 
 async function feed() {
   const since = getState<string>('since')
-  const snapshot = !since || Date.now() - (getState<number>('feedSnapshot') ?? 0) >= 3_600_000
-  const params = { kinds: 'trade,view', limit: '100', ...(!snapshot && { since }) }
-  const { rows, appliedTimeRange, token } = await read<Group>('/feed', params)
+  const previous = getState<string>('previousSince')
+  const startedAt = Date.now()
+  const snapshot = !since || startedAt - (getState<number>('feedSnapshot') ?? 0) >= 3_600_000
+  const params = { kinds: 'trade,view', limit: '100' }
+  const replay = !snapshot && previous && previous !== since
+    ? await read<Group>('/feed', { ...params, since: previous }) : null
+  const page = await read<Group>('/feed', snapshot ? params : { ...params, since })
+  const token = page.token ?? (!snapshot && since)
   if (!token) throw new Error('Missing feed change token')
   return {
-    appliedTimeRange,
+    appliedTimeRange: page.appliedTimeRange,
     save() {
+      const now = Date.now()
       if (snapshot) {
+        const start = Date.parse(page.appliedTimeRange?.startTime ?? '')
+        const end = Date.parse(page.appliedTimeRange?.endTime ?? '')
+        if (!(start < end)) throw new Error('Invalid feed range')
+        const ids = new Set(page.rows.map(g => g.id))
+        const old = db.prepare<[number, number], string>(
+          'SELECT messageId FROM feed WHERE postedAt >= ? AND postedAt <= ?').pluck()
+        const gone = old.all(start, end).filter(id => !ids.has(id))
+        for (const id of gone) suppress.run('messages', id)
+        if (gone.length && getState('chronologyAsOf')) {
+          db.prepare(`INSERT OR IGNORE INTO removed
+            SELECT 'positions', json_extract(payload, '$.positionId') FROM events
+            WHERE json_extract(payload, '$.messageId') IN (SELECT value FROM json_each(?))`).run(JSON.stringify(gone))
+          saveHistory([], [], false)
+        }
         db.exec('DELETE FROM feed')
-        setState('feedSnapshot', Date.now())
+        setState('feedSnapshot', startedAt)
       }
-      const upsert = db.prepare('INSERT OR REPLACE INTO feed VALUES (?, ?, ?, ?, ?, ?)')
-      for (const g of rows) {
-        const items = [...g.events, ...g.views].map(i => ({
-          assetId: i.assetId, direction: i.direction === 'long' ? 1 : -1, kind: i.type ?? 'view',
+      const hidden = removed('traders')
+      const hiddenMessages = removed('messages')
+      const upsert = db.prepare('INSERT OR REPLACE INTO feed VALUES (?, ?, ?, ?, NULL, ?)')
+      for (const g of [...(replay?.rows ?? []), ...page.rows]) {
+        if (hidden.has(String(g.trader.id)) || hiddenMessages.has(g.id)) continue
+        saveFeedLinks(g, now)
+        const items = g.events.map(i => ({
+          assetId: i.assetId, direction: i.direction === 'long' ? 1 : -1, kind: i.type,
         }))
-        upsert.run(g.id, g.trader.id, Date.parse(g.writtenAt), g.source.platform, g.source.url, JSON.stringify(items))
+        upsert.run(g.id, g.trader.id, Date.parse(g.writtenAt), g.source.platform, JSON.stringify(items))
       }
+      db.prepare('DELETE FROM feed WHERE postedAt < ?').run(Date.now() - 7 * DAY)
+      setState('previousSince', snapshot ? null : since)
       setState('since', token)
     },
   }
@@ -76,8 +120,10 @@ async function feed() {
 
 const jobs = {
   full: { interval: 3_600_000, run: () => history(true) },
-  refresh: { interval: 900_000, run: () => history(false) },
-  feed: { interval: 60_000, run: feed },
+  recent: { interval: 120_000, run: () => history(false) },
+  refresh: { interval: 900_000, run: refresh },
+  feed: { interval: 300_000, run: feed },
+  evidence: { interval: 30_000, run: evidence },
 }
 type Job = keyof typeof jobs
 type SyncState = { lastSuccess: number | null; error: string | null; appliedTimeRange?: unknown }
@@ -89,9 +135,12 @@ export function status() {
     const stale = !!s.error || !s.lastSuccess || Date.now() - s.lastSuccess > jobs[name].interval
     return [name, { ...s, stale }] as const
   })
+  const budget = usage()
   return {
-    jobs: Object.fromEntries(states), stale: states.some(([, s]) => s.stale),
-    rows: counts(), exclusions: getState('exclusions'), ...usage(),
+    jobs: Object.fromEntries(states), stale: !!budget.authError || !!budget.cooldownUntil || states.some(([, s]) => s.stale),
+    rows: counts(), exclusions: getState('exclusions'), ...budget,
+    evidence: evidenceStatus(), chronology: getState('chronology'), historyFrom: getState('historyFrom'),
+    chronologyAsOf: getState('chronologyAsOf'), feedSnapshot: getState('feedSnapshot'),
   }
 }
 
@@ -111,11 +160,21 @@ async function run(name: Job) {
     const prior = getState<SyncState>(name) ?? { lastSuccess: null }
     setState(name, { ...prior, error, ...metrics() })
   }
-  console.log(name, { ...metrics(), error })
+  if (requests > before || error) console.log(name, { ...metrics(), error })
 }
 
 export async function schedule() {
-  const due = { full: 0, refresh: 0, feed: 0 }
+  const due = { full: 0, recent: 0, refresh: 0, feed: 0, evidence: 0 }
+  for (const name of names) {
+    const state = getState<SyncState>(name)
+    if (state?.lastSuccess && !state.error) due[name] = state.lastSuccess + jobs[name].interval
+  }
+  // The base feed stored links without an expiry. Only the short-lived cache may serve them.
+  if (db.prepare('SELECT 1 FROM feed WHERE postUrl IS NOT NULL LIMIT 1').get()) {
+    db.exec('UPDATE feed SET postUrl=NULL')
+    setState('feedSnapshot', null)
+    due.feed = 0
+  }
   async function tick() {
     for (const name of names) {
       if (Date.now() < due[name]) continue
