@@ -130,9 +130,13 @@ export function chronology(rows: Call[], from: number, asOf: number) {
       if (!anchor.threadIds.includes(first.eventId)) anchor.threadIds.push(first.eventId)
       if (anchor.role === 'alone' || anchor.role === 'pending') anchor.role = 'first'
     }
-    if (anchors.length === 1 && first.role !== 'tied' && priced(first) && priced(c) && first.quoteSymbol &&
-        first.quoteSymbol === c.quoteSymbol) {
-      c.gapPct = 100 * c.direction * (c.openPrice / first.openPrice - 1)
+    // Centaur can quote a different instrument under one asset (an ETF against spot, cents against dollars).
+    // ponytail: a join priced over 2x or under half the first call within 24 hours is treated as a different
+    // instrument and left unpriced; the largest real move seen was 1.5x, the smallest mismatch 3.2x.
+    const ratio = priced(first) && priced(c) ? c.openPrice / first.openPrice : NaN
+    if (anchors.length === 1 && first.role !== 'tied' && first.quoteSymbol && first.quoteSymbol === c.quoteSymbol &&
+        ratio >= 0.5 && ratio <= 2) {
+      c.gapPct = 100 * c.direction * (ratio - 1)
     }
     return c
   })

@@ -142,7 +142,7 @@ export function CallPlot({ call, picks }: { call: Call; picks: Set<number> }) {
   const m = STEPS.find(s => s >= Math.max(...gaps, 0.01)) ?? 100
   const x0 = F / 2 + 2, x1 = w - (phone ? 46 : 64), mid = (H - 18) / 2, half = mid - F / 2 - 4
   const x = (lag = 0) => x0 + Math.min(lag / (24 * HOUR), 1) * (x1 - x0)
-  const y = (g: number | null | undefined) => mid - ((g ?? 0) / m) * half
+  const y = (g: number | null | undefined) => mid - (Math.max(-m, Math.min(m, g ?? 0)) / m) * half
   const fmt = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}%`
   const order = [...call.joined].sort((a, b) => (a.lagMs ?? 0) - (b.lagMs ?? 0))
   return (
