@@ -19,7 +19,7 @@ function Header() {
     <header className="top">
       <div className="top-in">
         <Link href="/" className="mark" aria-label="Trellis home">
-          <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden><path d="M3 22h26" stroke="#3a3a3a" strokeWidth="2.5" /><circle cx="8" cy="22" r="5" fill="#335af7" /><circle cx="18" cy="22" r="3.5" fill="#fafafa" /><circle cx="25" cy="22" r="3.5" fill="#a1a1a1" /></svg>
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden><path d="M12 3 21 12 12 21 3 12Z M7.5 7.5 16.5 16.5 M16.5 7.5 7.5 16.5" fill="none" stroke="#fafafa" strokeWidth="1.8" strokeLinejoin="round" /><circle cx="12" cy="3.2" r="2.6" fill="#335af7" /></svg>
           Trellis
         </Link>
         <nav>{nav('/', 'Latest')}{nav('/traders', 'Traders')}</nav>

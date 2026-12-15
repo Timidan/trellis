@@ -7,7 +7,8 @@ import { count, gapText, lagText, pct, price, signed, stamp, usePicks } from './
 import { Failure, Loading } from './Home'
 
 export function CallPage({ id }: { id: string }) {
-  const { data, error } = useApi<Call>(`/api/threads/${encodeURIComponent(id)}`)
+  const { data, error } = useApi<Call>(`/api/threads/${encodeURIComponent(id)}`,
+    c => [...c.first, ...c.joined].some(m => m.sourceState === 'checking'))
   const picks = new Set(usePicks().ids)
   const [copied, setCopied] = useState(false)
   if (error) return <Failure message={error} />

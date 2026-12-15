@@ -48,6 +48,15 @@ export type Headline = {
   excludedAssets?: { id: number; symbol: string; name: string }[]
 }
 
+export type Pair = {
+  anchorEventId: number; eventId: number; at: number
+  firstTraderId: number; firstName: string
+  traderId: number; name: string; avatarUrl: string | null
+  assetId: number; symbol: string; direction: 1 | -1; major: boolean
+  lagMs: number; gapPct: number
+}
+export type Pairs = { headline: Headline; pairs: Pair[] }
+
 export type Live = { headline: Headline; items: Call[]; nextCursor: string | null }
 
 export type TraderRow = {
@@ -115,8 +124,10 @@ export async function get<T>(path: string): Promise<Envelope<T>> {
 
 type State<T> = { data?: Envelope<T>; error?: string; loading: boolean }
 
-export function useApi<T>(path: string | null): State<T> {
+// `again`: re-read after 35 s while it holds (the server fetches post links every 30 s).
+export function useApi<T>(path: string | null, again?: (data: T) => boolean): State<T> {
   const [state, setState] = useState<State<T>>({ loading: !!path })
+  const [tick, setTick] = useState(0)
   useEffect(() => {
     if (!path) { setState({ loading: false }); return }
     let live = true
@@ -125,6 +136,12 @@ export function useApi<T>(path: string | null): State<T> {
       .then(data => live && setState({ data, loading: false }))
       .catch(e => live && setState({ error: String(e.message ?? e), loading: false }))
     return () => { live = false }
-  }, [path])
+  }, [path, tick])
+  const pending = !!state.data && !!again?.(state.data.data)
+  useEffect(() => {
+    if (!pending || tick >= 3) return
+    const t = setTimeout(() => setTick(n => n + 1), 35_000)
+    return () => clearTimeout(t)
+  }, [pending, tick])
   return state
 }

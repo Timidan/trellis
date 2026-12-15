@@ -1,40 +1,60 @@
+import { useState } from 'react'
 import { Link } from 'wouter'
-import { CaretRight } from '@phosphor-icons/react'
-import { useApi, type Call, type Live } from './api'
-import { AssetMark, CallLine, CallLineVertical, Face, Notice, Side, Term } from './components'
+import { useApi, type Call, type Live, type Pairs } from './api'
+import { AssetMark, Face, Side, Term } from './components'
+import { GapChart } from './Chart'
 import { ago, count, day, gapText, pct, usePicks } from './format'
 import { PicksRail } from './Picks'
 
-/** The call a visitor sees drawn large: outside the busiest assets, most priced joiners. */
-function feature(items: Call[]) {
-  const score = (c: Call) => (c.major ? 0 : 100) + c.joined.filter(j => j.gapPct != null).length
-  return [...items].sort((a, b) => score(b) - score(a))[0]
+function Track<T extends string>({ value, options, onChange, label }: {
+  value: T; options: [T, string][]; onChange: (v: T) => void; label: string
+}) {
+  return (
+    <div className="track" role="radiogroup" aria-label={label}>
+      {options.map(([v, text]) => (
+        <button key={v} type="button" role="radio" aria-checked={v === value}
+          className={v === value ? 'on' : ''} onClick={() => onChange(v)}>{text}</button>
+      ))}
+    </div>
+  )
 }
 
 export function Home() {
   const { data, error } = useApi<Live>('/api/live?limit=30')
-  const picks = new Set(usePicks().ids)
-  if (error) return <Failure message={error} />
-  if (!data) return <Loading />
-  const { headline: h, items } = data.data
-  const lead = feature(items)
-  const excluded = h.excludedAssets?.map(a => a.symbol).join(', ') ?? 'Bitcoin, Ethereum and Solana'
+  const pairs = useApi<Pairs>('/api/pairs')
+  const { ids, sample } = usePicks()
+  const picks = new Set(ids)
+  const [assets, setAssets] = useState<'cohort' | 'all'>('cohort')
+  const [who, setWho] = useState<'everyone' | 'mine'>('everyone')
+  if (error || pairs.error) return <Failure message={(error ?? pairs.error)!} />
+  if (!data || !pairs.data) return <Loading />
+  const { items } = data.data
+  const all = pairs.data.data.pairs
+  const majors = [...new Set(all.filter(p => p.major).map(p => p.symbol))]
+  const shown = all.filter(p => (assets === 'all' || !p.major) && (who === 'everyone' || picks.has(p.traderId)))
   return (
     <div className="page home">
-      <section className="hero">
-        <h1>Joining a trade late meant a worse entry <em>{Math.round(h.worsePct)}%</em> of the time.</h1>
-        <p className="hero-sub">
-          {count(h.pricedPairs, 'priced pair')} of a first call and a later one, {day(data.from)} to {day(data.asOf)}, outside{' '}
-          <Term tip="The most-called assets are left out: on them, nearly every call has someone before it, so first means little.">{excluded}</Term>.
-          {h.all ? ` Across all assets: ${pct(h.all.worsePct)} of ${h.all.pricedPairs}.` : ''}{' '}
-          After 7 days, {pct(h.first7D.winRate)} of first calls were up, against {pct(h.joined7D.winRate)} of the calls that joined them.
-        </p>
-        <Notice />
+      <section className="lede">
+        <h1>Trade calls from X and Telegram, timed against whoever called it first.</h1>
+        <div className="lede-controls">
+          <Track label="Assets" value={assets} onChange={setAssets}
+            options={[['cohort', `Without ${majors.join(', ')}`], ['all', 'All assets']]} />
+          <Track label="Traders" value={who} onChange={setWho}
+            options={[['everyone', 'Everyone'], ['mine', sample ? 'Sample traders' : 'Your traders']]} />
+        </div>
       </section>
+
+      {shown.length
+        ? <GapChart pairs={shown} picks={picks} />
+        : <p className="gc-empty muted">None of these traders joined a priced call in this window.</p>}
+      <p className="source muted small">
+        {count(shown.length, 'later call')} on the same asset and side within 24 hours of a first call, {day(data.from)} to {day(data.asOf)}.{' '}
+        {assets === 'cohort' && <><Term tip="These are called more than once a day on average, so nearly every call on them has someone before it and first means little.">{majors.join(', ')} left out</Term>. </>}
+        Data by <a href="https://www.centaur.io" target="_blank" rel="noreferrer">Centaur</a>. Informational only, not financial advice.
+      </p>
 
       <div className="split">
         <main>
-          {lead && <Featured call={lead} picks={picks} />}
           <h2 className="section-title">Latest calls with joiners</h2>
           <ul className="rows">
             {items.map(c => <CallRow key={c.id} call={c} picks={picks} />)}
@@ -43,24 +63,6 @@ export function Home() {
         <PicksRail />
       </div>
     </div>
-  )
-}
-
-function Featured({ call, picks }: { call: Call; picks: Set<number> }) {
-  return (
-    <article className="featured">
-      <header>
-        <AssetMark call={call} size={36} />
-        <div>
-          <h2>{call.assetName} <span className="muted">{call.symbol}</span></h2>
-          <span className="muted small">{count(call.joined.length, 'trader')} joined within 24 hours</span>
-        </div>
-        <Side d={call.direction} />
-        <Link href={`/t/${call.id}`} className="btn ghost">Open <CaretRight size={14} weight="bold" /></Link>
-      </header>
-      <div className="wide-only"><CallLine call={call} picks={picks} /></div>
-      <div className="narrow-only"><CallLineVertical call={call} picks={picks} /></div>
-    </article>
   )
 }
 

@@ -11,7 +11,7 @@ const samples = (): import('vite').Plugin => ({
       const path = (req.url ?? '').split('?')[0]
       const file = path === '/api/live' ? 'live' : path.startsWith('/api/threads/') ? 'thread'
         : path === '/api/traders' ? 'traders' : path.startsWith('/api/traders/') ? 'trader'
-        : path === '/api/set' ? 'set' : path === '/api/status' ? 'status' : null
+        : path === '/api/set' ? 'set' : path === '/api/pairs' ? 'pairs' : path === '/api/status' ? 'status' : null
       const full = file && new URL(`../ideation/api-samples/${file}.json`, import.meta.url)
       if (!full || !existsSync(full)) return next()
       res.setHeader('content-type', 'application/json')
