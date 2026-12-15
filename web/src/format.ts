@@ -50,7 +50,7 @@ export const count = (n: number, one: string, many = `${one}s`) => `${n.toLocale
 // Picked traders live in this browser only.
 const KEY = 'trellis.picks'
 // ponytail: sample set ids fixed by hand from the live directory; revisit if Centaur drops one.
-export const SAMPLE_IDS: number[] = [578, 1532, 1172, 2330, 2740]
+export const SAMPLE_IDS: number[] = [578, 69, 3205, 19, 370]
 let listeners: (() => void)[] = []
 function read(): { ids: number[]; sample: boolean } {
   try {
