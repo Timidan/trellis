@@ -13,12 +13,14 @@ import { PodRail } from './Pod'
 
 type Example = { call: Call; first: Person; join: Person & { gapPct: number } }
 
-// A recent call outside the majors with at least one priced join, to illustrate the three steps.
+// A recent call outside the majors whose first priced join paid a typical 1-10% more, to illustrate
+// the three steps; any priced join when none did.
 function example(items: Call[]): Example | undefined {
-  for (const call of items) {
+  const priced = items.filter(c => !c.major).flatMap(call => {
     const join = call.joined.find(j => j.gapPct != null)
-    if (!call.major && join) return { call, first: call.first[0], join: join as Example['join'] }
-  }
+    return join ? [{ call, first: call.first[0], join: join as Example['join'] }] : []
+  })
+  return priced.find(e => e.join.gapPct >= 1 && e.join.gapPct <= 10) ?? priced[0]
 }
 
 function How({ ex }: { ex?: Example }) {
@@ -45,7 +47,7 @@ function How({ ex }: { ex?: Example }) {
 }
 
 export function Home() {
-  const { data, error } = useApi<Live>('/api/live?limit=10', undefined, 120_000)
+  const { data, error } = useApi<Live>('/api/live?limit=30', undefined, 120_000)
   const pairs = useApi<Pairs>('/api/pairs', undefined, 120_000)
   const ex = data && example(data.data.items)
   return (
@@ -103,7 +105,7 @@ function Board({ live, pairs }: { live: Envelope<Live>; pairs: Envelope<Pairs> }
           <div className="rows-head" aria-hidden><span>Asset</span><span>Side</span><span>First caller</span><span>Joined within 24h</span><span>Median gap</span><span>Last join</span></div>
           <ul className="rows">
             <AnimatePresence initial={false}>
-              {live.data.items.map(c => <CallRow key={c.id} call={c} picks={picks} />)}
+              {live.data.items.slice(0, 10).map(c => <CallRow key={c.id} call={c} picks={picks} />)}
             </AnimatePresence>
           </ul>
         </main>
