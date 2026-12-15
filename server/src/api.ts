@@ -3,8 +3,8 @@ import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono, type Context } from 'hono'
 import { getState } from './db.js'
 import { status } from './sync.js'
-import { card, png, sharePage } from './share.js'
-import { idOf, live, page, pickedSet, ReadError, setIds, thread, trader, traders } from './views.js'
+import { card, indexPage, png, sharePage } from './share.js'
+import { idOf, live, page, pairs, pickedSet, ReadError, setIds, thread, trader, traders } from './views.js'
 
 export const app = new Hono()
 
@@ -27,13 +27,23 @@ app.get('/api/status', c => {
   return reply(c, state, state.stale)
 })
 app.get('/api/live', c => reply(c, live(page(c.req.query()))))
+app.get('/api/pairs', c => reply(c, pairs()))
 app.get('/api/threads/:id', c => reply(c, thread(idOf(c.req.param('id')))))
 app.get('/api/traders', c => reply(c, traders()))
 app.get('/api/traders/:id', c => reply(c, trader(idOf(c.req.param('id')), page(c.req.query()))))
 app.get('/api/set', c => reply(c, pickedSet(setIds(c.req.query('traderIds') ?? ''))))
 
-app.get('/t/:id', c => c.html(sharePage(card('t', c.req.param('id')))))
-app.get('/s/:ids', c => c.html(sharePage(card('s', c.req.param('ids')))))
+function share(c: Context, kind: string, input: string) {
+  try {
+    return c.html(sharePage(card(kind, input)))
+  } catch (e) {
+    if (e instanceof ReadError && e.status !== 503) return c.html(indexPage(), e.status)
+    throw e
+  }
+}
+
+app.get('/t/:id', c => share(c, 't', c.req.param('id')))
+app.get('/s/:ids', c => share(c, 's', c.req.param('ids')))
 app.get('/og/:kind/:file', c => {
   const { kind, file } = c.req.param()
   if (!file.endsWith('.png')) return c.notFound()

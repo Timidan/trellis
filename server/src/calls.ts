@@ -1,5 +1,4 @@
 export const DAY = 86_400_000
-export const majors = new Map([[1, 'BTC'], [10, 'ETH'], [98, 'SOL']])
 
 type Trade = { id: number; traderId: number; assetId: number; direction: 'long' | 'short' }
 
@@ -95,6 +94,11 @@ export function outcomes(values: number[]) {
   return { scored: values.length, winRate: percent(values.filter(v => v > 0).length, values.length) }
 }
 
+function gapStats(gaps: number[]) {
+  const worsePairs = gaps.filter(gap => gap > 0).length
+  return { pricedPairs: gaps.length, worsePairs, worsePct: percent(worsePairs, gaps.length), medianGapPct: median(gaps) }
+}
+
 // Input is ordered by (time, event ID). Every live caller stays in the rolling window,
 // including callers that have already joined a different thread.
 export function chronology(rows: Call[], from: number, asOf: number) {
@@ -134,13 +138,23 @@ export function chronology(rows: Call[], from: number, asOf: number) {
   })
 
   const eligible = calls.filter(c => c.role !== 'untimed')
-  const cohort = eligible.filter(c => !c.partial && !majors.has(c.assetId))
+  const days = (asOf - from) / DAY
+  const frequency = new Map<number, number>()
+  for (const { assetId } of eligible) frequency.set(assetId, (frequency.get(assetId) ?? 0) + 1)
+  const majors = new Set([...frequency].filter(([, count]) => count > days).map(([id]) => id))
+
+  const complete = eligible.filter(c => !c.partial)
+  const cohort = complete.filter(c => !majors.has(c.assetId))
   const joined = cohort.filter(c => c.role === 'joined')
-  const gaps = joined.flatMap(c => c.gapPct ?? [])
-  const worse = gaps.filter(gap => gap > 0).length
+  const firstGaps = new Map<number, number>()
+  for (const { anchorEventId, gapPct } of joined) {
+    if (anchorEventId !== null && gapPct !== null && !firstGaps.has(anchorEventId)) firstGaps.set(anchorEventId, gapPct)
+  }
   const headline = {
-    excludedAssetIds: [...majors.keys()], joins: joined.length, pricedPairs: gaps.length,
-    worsePairs: worse, worsePct: percent(worse, gaps.length), medianGapPct: median(gaps),
+    excludedAssetIds: [...majors].sort((a, b) => a - b), joins: joined.length,
+    ...gapStats(joined.flatMap(c => c.gapPct ?? [])),
+    all: gapStats(complete.flatMap(c => c.gapPct ?? [])),
+    firstCalls: firstGaps.size, firstJoin: gapStats([...firstGaps.values()]),
     first7D: outcomes(cohort.filter(c => c.role === 'first').flatMap(c => c.return7D ?? [])),
     joined7D: outcomes(joined.flatMap(c => c.return7D ?? [])),
   }

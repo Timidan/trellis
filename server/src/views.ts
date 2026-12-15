@@ -60,7 +60,7 @@ type Member = Omit<Trader, 'id'> & {
 }
 
 export function traders() {
-  return db.prepare(`SELECT t.id, ${profile}, count(*) AS callCount
+  return db.prepare(`SELECT t.id, ${profile}, t.audienceCount, count(*) AS callCount
     FROM traders t JOIN calls c ON t.id = c.traderId
     GROUP BY t.id ORDER BY t.name COLLATE NOCASE, t.id`).all()
 }
@@ -121,6 +121,21 @@ export function live({ limit, time, id }: Page) {
     headline: getState('headline'), items: threads(groups.slice(0, limit).map(r => r.id)),
     nextCursor: groups.length > limit ? cursor(last.lastJoinAt, last.id) : null,
   }
+}
+
+export function pairs() {
+  const rows = db.prepare<[], {
+    anchorEventId: number; eventId: number; at: number; firstTraderId: number; firstName: string
+    traderId: number; name: string; avatarUrl: string | null; assetId: number; symbol: string
+    direction: 1 | -1; isMajor: number; lagMs: number; gapPct: number
+  }>(`SELECT c.anchorEventId, c.eventId, c.eventTime AS at, f.traderId AS firstTraderId, ft.name AS firstName,
+      c.traderId, t.name, t.avatarUrl, c.assetId, a.symbol, c.direction, a.isMajor, c.lagMs, c.gapPct
+    FROM calls c JOIN calls f ON f.eventId = c.anchorEventId
+    JOIN traders t ON t.id = c.traderId JOIN traders ft ON ft.id = f.traderId
+    JOIN assets a ON a.id = c.assetId
+    WHERE c.role = 'joined' AND c.gapPct IS NOT NULL
+    ORDER BY c.eventTime DESC, c.eventId DESC`).all()
+  return { headline: getState('headline'), pairs: rows.map(({ isMajor, ...row }) => ({ ...row, major: !!isMajor })) }
 }
 
 export function trader(id: number, p: Page) {

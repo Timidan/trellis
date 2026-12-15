@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import Database from 'better-sqlite3'
-import { chronology, majors, normalizeCalls, type OpenEvent, type Position } from './calls.js'
+import { chronology, normalizeCalls, type OpenEvent, type Position } from './calls.js'
 
 mkdirSync('data', { recursive: true })
 export const db = new Database('data/trellis.db')
@@ -99,13 +99,8 @@ export function saveHistory(events: OpenEvent[], positions: Position[], full: bo
     from: getState<number>('historyFrom')!, asOf: getState<number>('chronologyAsOf')!,
   }
   const traders = new Set(db.prepare<[], number>('SELECT id FROM traders').pluck().all())
-  const assets = new Map(db.prepare<[], { id: number; symbol: string }>('SELECT id, symbol FROM assets')
-    .all().map(a => [a.id, a.symbol]))
-  const mark = db.prepare('UPDATE assets SET isMajor = 1 WHERE id = ?')
-  for (const [id, symbol] of majors) {
-    if (assets.get(id) !== symbol) throw new Error(`Unexpected asset mapping for ${symbol}`)
-    mark.run(id)
-  }
+  const assets = new Map(db.prepare<[], { id: number; symbol: string; name: string }>(
+    'SELECT id, symbol, name FROM assets').all().map(a => [a.id, a]))
 
   const hiddenMessages = removed('messages')
   function merge<T extends OpenEvent | Position>(table: 'events' | 'positions', incoming: T[]): T[] {
@@ -149,6 +144,9 @@ export function saveHistory(events: OpenEvent[], positions: Position[], full: bo
   }
 
   const { calls, headline, counts } = chronology(rows, from, asOf)
+  db.exec('UPDATE assets SET isMajor = 0 WHERE isMajor = 1')
+  const mark = db.prepare('UPDATE assets SET isMajor = 1 WHERE id = ?')
+  for (const id of headline.excludedAssetIds) mark.run(id)
   const active = new Set(calls.flatMap(c => c.threadIds))
   const previous = db.prepare<[], number>('SELECT DISTINCT anchorEventId FROM calls WHERE anchorEventId IS NOT NULL')
   for (const id of previous.pluck().all()) if (!active.has(id)) suppress.run('threads', String(id))
@@ -170,11 +168,12 @@ export function saveHistory(events: OpenEvent[], positions: Position[], full: bo
   setState('chronology', counts)
   setState('historyFrom', from)
   setState('chronologyAsOf', asOf)
-  setState('headline', headline)
+  setState('headline', { ...headline, excludedAssets: headline.excludedAssetIds.map(id => assets.get(id)) })
 }
 
 // Rebuild once from a completed pre-upgrade snapshot, even when upstream is offline.
 const base = getState<{ appliedTimeRange: Ranges }>('full')
-if (base?.appliedTimeRange && !getState('chronologyAsOf')) {
-  db.transaction(() => saveHistory([], [], false, base.appliedTimeRange))()
+if (base?.appliedTimeRange && !getState<{ all?: unknown }>('headline')?.all) {
+  const ranges = getState('chronologyAsOf') ? undefined : base.appliedTimeRange
+  db.transaction(() => saveHistory([], [], false, ranges))()
 }

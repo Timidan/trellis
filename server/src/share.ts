@@ -74,9 +74,13 @@ export function png({ content }: Card) {
   return new Resvg(svg, { font: { loadSystemFonts: false, fontFiles: [font] } }).render().asPng()
 }
 
-export function sharePage({ path, title, description }: Card) {
+export function indexPage() {
   const file = 'web/dist/index.html'
   if (!existsSync(file)) throw new ReadError(503, 'NOT_READY', 'Web build unavailable.')
+  return readFileSync(file, 'utf8')
+}
+
+export function sharePage({ path, title, description }: Card) {
   const url = escape(new URL(path, origin).href)
   const image = escape(new URL(`/og${path}.png`, origin).href)
   const tags = `<title>${escape(title)}</title>
@@ -93,7 +97,7 @@ export function sharePage({ path, title, description }: Card) {
     <meta name="twitter:title" content="${escape(title)}">
     <meta name="twitter:description" content="${escape(description)}">
     <meta name="twitter:image" content="${image}">`
-  return readFileSync(file, 'utf8')
+  return indexPage()
     .replace(/<title\b[^>]*>[\s\S]*?<\/title>|<meta\b[^>]*\b(?:name|property)=["'](?:description|og:[^"']+|twitter:[^"']+)["'][^>]*>|<link\b[^>]*\brel=["']canonical["'][^>]*>/gi, '')
     .replace(/<\/head>/i, () => tags + '</head>')
 }
