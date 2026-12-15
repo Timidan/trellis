@@ -7,7 +7,8 @@ import '@fontsource-variable/reddit-mono'
 import './styles.css'
 import { Home } from './Home'
 import { CallPage, TraderPage } from './Pages'
-import { Traders, YourTraders } from './Picks'
+import { Traders } from './Picks'
+import { PodPage } from './Pod'
 import { usePicks } from './format'
 import { Logo } from './Logo'
 
@@ -24,8 +25,8 @@ function Header() {
           <Logo />
         </Link>
         <nav>{nav('/', 'Latest')}{nav('/traders', 'Traders')}</nav>
-        <Link href={sample ? '/traders' : '/you'} className="btn ghost small you">
-          <Users size={16} /> Your traders{sample ? '' : ` (${ids.length})`}
+        <Link href="/you" className="btn ghost small you">
+          <Users size={16} /> {sample ? 'Sample pod' : `Your pod (${ids.length})`}
         </Link>
       </div>
     </header>
@@ -41,8 +42,8 @@ function App() {
         <Route path="/t/:id">{p => <CallPage id={p.id} />}</Route>
         <Route path="/traders" component={Traders} />
         <Route path="/traders/:id">{p => <TraderPage id={p.id} />}</Route>
-        <Route path="/you">{() => <YourTraders />}</Route>
-        <Route path="/s/:ids">{p => <YourTraders shared={p.ids} />}</Route>
+        <Route path="/you">{() => <PodPage />}</Route>
+        <Route path="/s/:ids">{p => <PodPage shared={p.ids} />}</Route>
         <Route><div className="page"><p>Page not found. <Link href="/">Back to the latest calls</Link>.</p></div></Route>
       </Switch>
       <footer className="foot">

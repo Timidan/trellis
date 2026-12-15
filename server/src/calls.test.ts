@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { chronology, DAY, normalizeCalls, type OpenEvent, type Position } from './calls.js'
+import { clusterQuorums } from './quorums.js'
 
 test('keeps the earliest eligible open and distinguishes absent outcomes from zero', () => {
   const first: OpenEvent = {
@@ -66,4 +67,11 @@ test('counts only timed calls for majors and takes the earliest priced join per 
   assert.deepEqual(shorter.excludedAssetIds, [9])
   assert.equal(shorter.pricedPairs, 0)
   assert.deepEqual(shorter.all, { pricedPairs: 2, worsePairs: 1, worsePct: 50, medianGapPct: 50 })
+})
+
+test('a second trader forms a quorum and calls inside the next 24h only join it', () => {
+  const call = (traderId: number, hour: number) => ({ traderId, assetId: 9, direction: 1, at: hour * 3_600_000 })
+  const a = call(1, 0), b = call(2, 12), c = call(3, 30)
+  const quorums = clusterQuorums([a, b, call(1, 25), c])
+  assert.deepEqual(quorums, [{ forming: b, members: [a, b, c] }])
 })

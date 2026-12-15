@@ -49,19 +49,25 @@ export const count = (n: number, one: string, many = `${one}s`) => `${n.toLocale
 
 // Picked traders live in this browser only.
 const KEY = 'trellis.picks'
+const SINCE = 'trellis.podSince'
 // ponytail: sample set ids fixed by hand from the live directory; revisit if Centaur drops one.
 export const SAMPLE_IDS: number[] = [578, 69, 3205, 19, 370]
 let listeners: (() => void)[] = []
-function read(): { ids: number[]; sample: boolean } {
+function read(): { ids: number[]; sample: boolean; since: number | null } {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    if (Array.isArray(v) && v.every(Number.isInteger)) return { ids: v, sample: false }
+    // The pod's record starts when its picks were last set; older browsers get it now.
+    if (Array.isArray(v) && v.every(Number.isInteger)) {
+      if (!localStorage.getItem(SINCE)) localStorage.setItem(SINCE, String(Date.now()))
+      return { ids: v, sample: false, since: Number(localStorage.getItem(SINCE)) }
+    }
   } catch { /* fall through */ }
-  return { ids: SAMPLE_IDS, sample: true }
+  return { ids: SAMPLE_IDS, sample: true, since: null }
 }
 let snapshot = read()
 export function setPicks(ids: number[]) {
   localStorage.setItem(KEY, JSON.stringify(ids))
+  localStorage.setItem(SINCE, String(Date.now()))
   snapshot = read()
   listeners.forEach(l => l())
 }

@@ -6,7 +6,9 @@ Trade calls from X and Telegram, timed against whoever called it first.
 
 When one trader posts a long or short and others post the same trade later, did the later traders get a worse price? Trellis answers that for every call [Centaur](https://www.centaur.io) serves, currently about the last 90 days. It lines up each later call with the earliest call before it on the same asset and side, and compares the two entry prices.
 
-The home page plots every later call by how far its entry was from the first caller's: above the line is worse, below is better. Each dot opens the call, with the original posts and Centaur's price at the time of each one. You can also pick the traders you follow and see how often they repeat each other.
+The home page plots every later call by how far its entry was from the first caller's: above the line is worse, below is better. Each dot opens the call, with the original posts and Centaur's price at the time of each one.
+
+You can also pick 3 to 10 traders you follow as a **pod**. Trellis shows how often each one called first, and how often they only repeated someone else in the pod. It suggests one swap that makes the pod more independent, and lists every **quorum**: two or more of them opening the same asset and side within 24 hours. Quorums that form after you make the pod build a record, using Centaur's price when each quorum formed and its 1 and 7 day results.
 
 ## Run it in 10 minutes
 
@@ -64,6 +66,14 @@ All reads go to `https://api.centaur.io/v2`. The server stays under 650 requests
 
 The rules live in `server/src/calls.ts`, and `server/src/calls.test.ts` checks them.
 
+## How the pod works
+
+- **Called first** counts a trader's calls outside BTC, ETH and ZEC that started a comparison, against all their calls there that had one.
+- **Repeated the pod** counts a member's timed calls that came within 24 hours of another member's call on the same asset and side.
+- **The swap** drops the member who repeats the pod most and adds the trader, from those with at least 8 timed calls and one in the last 30 days, that leaves the pod with the fewest repeats.
+- **A quorum** forms at the first call that has another member's call on the same asset and side in the 24 hours before it. Members who call it in the next 24 hours join the same quorum.
+- **The record** only counts quorums formed after the pod was made, which the browser stores with the picks. Earlier quorums are listed but not averaged, because a pod picked today with hindsight would flatter them.
+
 ## Trellis's own API
 
 Every response carries `asOf` (when the data was last synced) and `stale`.
@@ -77,6 +87,7 @@ Every response carries `asOf` (when the data was last synced) and `stale`.
 | `GET /api/traders` | Every trader with at least one call, and how many of their calls are timed |
 | `GET /api/traders/:id` | One trader's calls and whether each was first or joined |
 | `GET /api/set?traderIds=1,2,3` | For 3 to 10 traders: how often they repeat each other |
+| `GET /api/pod?traderIds=1,2,3` | The same traders as a pod: each member's first and repeat counts, a suggested swap, and every quorum |
 | `GET /og/t/:id.png`, `GET /og/s/:ids.png` | Share images for a call or a set of traders |
 
 ## Where things are

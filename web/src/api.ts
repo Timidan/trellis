@@ -158,3 +158,26 @@ export function useApi<T>(path: string | null, again?: (data: T) => boolean, eve
   }, [pending, tick])
   return state
 }
+
+export type PodMember = SetMember & {
+  eligibleCalls: number; joinedInSet: number; firstOut: number; shared: number
+  originality: number | null; redundancy: number | null
+}
+export type QuorumMember = { traderId: number; name: string; avatarUrl?: string | null; eventId: number; at: number; price: number | null; quoteSymbol: string | null }
+export type Quorum = {
+  id: number; threadId: number | null; assetId: number; symbol: string; assetName: string; logoUrl?: string | null
+  direction: 1 | -1; major: boolean; formedAt: number; members: QuorumMember[]
+  entry: { price: number | null; quoteSymbol: string | null; priceStatus: string | null }
+  return1D: number | null; status1D: string | null; return7D: number | null; status7D: string | null
+}
+export type Pod = {
+  traderIds: number[]
+  members: PodMember[]
+  overlap: SetResult['overlap']
+  swap: null | {
+    drop: { traderId: number; name: string; avatarUrl?: string | null; reason: 'repeats' | 'least-original' }
+    add: { traderId: number; name: string; avatarUrl?: string | null; handle?: string | null; platform?: string | null; firstOut: number; shared: number; eligibleCalls: number; originality: number }
+    after: { traderIds: number[]; eligibleCalls: number; repeatedCalls: number; repeatPct: number | null }
+  }
+  quorums: Quorum[]
+}

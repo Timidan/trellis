@@ -1,6 +1,7 @@
 import { DAY, median, outcomes, percent, type Role } from './calls.js'
 import { db, getState } from './db.js'
 import { noteVisible } from './evidence.js'
+import { clusterQuorums } from './quorums.js'
 
 export class ReadError extends Error {
   constructor(public status: 400 | 404 | 410 | 503, public code: string, message: string) { super(message) }
@@ -172,26 +173,30 @@ export function trader(id: number, p: Page) {
   return { trader, stats, calls, nextCursor: rowsPage.length > p.limit ? cursor(last!.at, last!.eventId) : null }
 }
 
-export function pickedSet(traderIds: number[]) {
-  const ids = JSON.stringify(traderIds)
-  const picks = 'WITH picks AS (SELECT value FROM json_each(?))'
-  // priorTraderIds is chronological. The first selected trader can differ from the thread's anchor.
-  const prior = '(SELECT value FROM json_each(c.priorTraderIds) WHERE value IN picks ORDER BY key LIMIT 1)'
-  const rows = db.prepare(`${picks}
+const picks = 'WITH picks AS (SELECT value FROM json_each(?))'
+// priorTraderIds is chronological. The first selected trader can differ from the thread's anchor.
+const prior = '(SELECT value FROM json_each(c.priorTraderIds) WHERE value IN picks ORDER BY key LIMIT 1)'
+const setRows = db.prepare<[string], Trader & {
+  eligibleCalls: number; joinedInSet: number; first: number; joined: number; alone: number; pending: number
+}>(`${picks}
     SELECT t.id, ${profile}, count(*) FILTER (WHERE ${eligible}) AS eligibleCalls,
       count(*) FILTER (WHERE ${eligible} AND ${prior} IS NOT NULL) AS joinedInSet,
       count(*) FILTER (WHERE role='first') AS first, count(*) FILTER (WHERE role='joined') AS joined,
       count(*) FILTER (WHERE role='alone') AS alone, count(*) FILTER (WHERE role='pending') AS pending
     FROM traders t LEFT JOIN calls c ON c.traderId=t.id
-    WHERE t.id IN picks GROUP BY t.id`).all(ids) as
-    (Trader & { eligibleCalls: number; joinedInSet: number; first: number; joined: number; alone: number; pending: number })[]
-  let eligibleCalls = 0
-  const members = traderIds.map(id => {
-    const { eligibleCalls: count, ...member } = rows.find(t => t.id === id) ?? missing('traders', id)
-    eligibleCalls += count
-    return member
-  })
+    WHERE t.id IN picks GROUP BY t.id`)
+
+function setSummary(traderIds: number[]) {
+  const rows = setRows.all(JSON.stringify(traderIds))
+  const members = traderIds.map(id => rows.find(t => t.id === id) ?? missing('traders', id))
+  const eligibleCalls = members.reduce((sum, m) => sum + m.eligibleCalls, 0)
   const repeatedCalls = members.reduce((sum, m) => sum + m.joinedInSet, 0)
+  return { members, overlap: { eligibleCalls, repeatedCalls, repeatPct: percent(repeatedCalls, eligibleCalls) } }
+}
+
+export function pickedSet(traderIds: number[]) {
+  const summary = setSummary(traderIds)
+  const members = summary.members.map(({ eligibleCalls, ...member }) => member)
   const person = (traderId: number) => ({ traderId, name: members.find(m => m.id === traderId)!.name })
   const repeats = db.prepare<[string], {
     threadId: number; symbol: string; direction: number; at: number
@@ -208,7 +213,74 @@ export function pickedSet(traderIds: number[]) {
       AND p.role != 'untimed'
       AND p.eventTime >= c.eventTime - ${DAY} AND p.eventTime < c.eventTime
     WHERE c.traderId IN picks AND ${eligible}
-    ORDER BY c.eventTime DESC, c.eventId DESC LIMIT 5`).all(ids)
+    ORDER BY c.eventTime DESC, c.eventId DESC LIMIT 5`).all(JSON.stringify(traderIds))
     .map(({ leaderId, followerId, ...call }) => ({ ...call, leader: person(leaderId), follower: person(followerId) }))
-  return { traderIds, members, repeats, overlap: { eligibleCalls, repeatedCalls, repeatPct: percent(repeatedCalls, eligibleCalls) } }
+  return { traderIds, members, repeats, overlap: summary.overlap }
+}
+
+function podQuorums(traderIds: number[]) {
+  const calls = db.prepare<[string], Pick<Member, 'traderId' | 'name' | 'avatarUrl' | 'eventId' | 'at'
+    | 'price' | 'priceStatus' | 'quoteSymbol'> & {
+    assetId: number; assetName: string; symbol: string; logoUrl: string | null; direction: 1 | -1
+    isMajor: number; threadId: number | null; return1D: number | null; status1D: string | null
+    return7D: number | null; status7D: string | null
+  }>(`${picks}
+    SELECT c.traderId, t.name, t.avatarUrl, ${price}, ${market}, c.anchorEventId AS threadId,
+      c.return1D, c.status1D, c.return7D, c.status7D
+    FROM calls c JOIN traders t ON t.id = c.traderId JOIN assets a ON a.id = c.assetId
+    WHERE c.traderId IN picks AND ${eligible} ORDER BY c.eventTime, c.eventId`).all(JSON.stringify(traderIds))
+  return clusterQuorums(calls).map(({ forming: c, members }) => ({
+    id: c.eventId, threadId: c.threadId, assetId: c.assetId, symbol: c.symbol, assetName: c.assetName,
+    logoUrl: c.logoUrl, direction: c.direction, major: !!c.isMajor, formedAt: c.at,
+    members: members.map(({ traderId, name, avatarUrl, eventId, at, price, quoteSymbol }) =>
+      ({ traderId, name, avatarUrl, eventId, at, price, quoteSymbol })),
+    entry: { price: c.price, quoteSymbol: c.quoteSymbol, priceStatus: c.priceStatus },
+    return1D: c.return1D, status1D: c.status1D, return7D: c.return7D, status7D: c.status7D,
+  }))
+}
+
+export function pod(traderIds: number[]) {
+  const { members: selected, overlap } = setSummary(traderIds)
+  const pool = db.prepare<[string, number], Omit<Trader, 'id' | 'profileUrl'> & {
+    traderId: number; eligibleCalls: number; firstOut: number; shared: number
+  }>(`${picks}
+    SELECT t.id AS traderId, t.name, t.avatarUrl, t.handle, t.platform,
+      count(*) FILTER (WHERE ${eligible}) AS eligibleCalls,
+      count(*) FILTER (WHERE a.isMajor = 0 AND c.role = 'first') AS firstOut,
+      count(*) FILTER (WHERE a.isMajor = 0 AND c.role IN ('first','joined')) AS shared
+    FROM traders t LEFT JOIN calls c ON c.traderId = t.id LEFT JOIN assets a ON a.id = c.assetId
+    GROUP BY t.id HAVING t.id IN picks OR (eligibleCalls >= 8 AND shared >= 3 AND max(c.eventTime) >= ?)`)
+    .all(JSON.stringify(traderIds), getState<number>('chronologyAsOf')! - 30 * DAY)
+    .map(t => ({ ...t, originality: t.shared < 3 ? null : (t.firstOut + 1) / (t.shared + 2) }))
+  const members = selected.map(m => {
+    const { firstOut, shared, originality } = pool.find(t => t.traderId === m.id)!
+    return { ...m, firstOut, shared, originality, redundancy: m.eligibleCalls ? m.joinedInSet / m.eligibleCalls : null }
+  })
+
+  const drop = members.filter(m => overlap.repeatedCalls ? m.joinedInSet > 0 : m.originality !== null)
+    .sort((a, b) => (b.redundancy ?? 0) - (a.redundancy ?? 0)
+      || (a.originality ?? Infinity) - (b.originality ?? Infinity) || a.eligibleCalls - b.eligibleCalls)[0]
+  let swap = null
+  if (drop && traderIds.length >= 3) {
+    // Like for like: a far busier trader would lower the repeat rate just by adding calls.
+    const busiest = Math.max(30, 2 * drop.eligibleCalls)
+    const best = pool.filter(t => !traderIds.includes(t.traderId) && t.eligibleCalls <= busiest)
+      .sort((a, b) => b.originality! - a.originality! || a.traderId - b.traderId)
+      .slice(0, 25).map(add => {
+        const ids = traderIds.map(id => id === drop.id ? add.traderId : id)
+        return { add, after: { traderIds: ids, ...setSummary(ids).overlap } }
+      })
+      // Only offer a swap that leaves the pod no more repetitive, and for a pod with no repeats, more original.
+      .filter(({ after }) => overlap.eligibleCalls === 0
+        || after.repeatedCalls / after.eligibleCalls <= overlap.repeatedCalls / overlap.eligibleCalls)
+      .filter(({ add }) => overlap.repeatedCalls > 0 || add.originality! > (drop.originality ?? 0))
+      // Stable sort keeps the originality and ID tie-breaks.
+      .sort(({ after: a }, { after: b }) => a.repeatedCalls / a.eligibleCalls - b.repeatedCalls / b.eligibleCalls)[0]
+    if (best) swap = {
+      drop: { traderId: drop.id, name: drop.name, avatarUrl: drop.avatarUrl,
+        reason: overlap.repeatedCalls ? 'repeats' : 'least-original' },
+      ...best,
+    }
+  }
+  return { traderIds, members, overlap, swap, quorums: podQuorums(traderIds) }
 }

@@ -4,7 +4,7 @@ import { Hono, type Context } from 'hono'
 import { getState } from './db.js'
 import { status } from './sync.js'
 import { card, indexPage, png, sharePage } from './share.js'
-import { idOf, live, page, pairs, pickedSet, ReadError, setIds, thread, trader, traders } from './views.js'
+import { idOf, live, page, pairs, pickedSet, pod, ReadError, setIds, thread, trader, traders } from './views.js'
 
 export const app = new Hono()
 
@@ -32,6 +32,7 @@ app.get('/api/threads/:id', c => reply(c, thread(idOf(c.req.param('id')))))
 app.get('/api/traders', c => reply(c, traders()))
 app.get('/api/traders/:id', c => reply(c, trader(idOf(c.req.param('id')), page(c.req.query()))))
 app.get('/api/set', c => reply(c, pickedSet(setIds(c.req.query('traderIds') ?? ''))))
+app.get('/api/pod', c => reply(c, pod(setIds(c.req.query('traderIds') ?? ''))))
 
 function share(c: Context, kind: string, input: string) {
   try {

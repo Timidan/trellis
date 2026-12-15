@@ -331,3 +331,34 @@ p { margin: 0; }
   100% { transform: none; }
 }
 @media (prefers-reduced-motion: reduce) { .brand * { animation: none !important; } }
+
+/* Pod */
+.pod-members { border-top: 1px solid var(--line); margin-top: 18px; }
+.pod-row { display: grid; grid-template-columns: minmax(0, 1fr) 110px 130px; gap: 12px; align-items: center; padding: 8px 4px; border-bottom: 1px solid var(--line); font-size: 14px; }
+a.pod-row:hover { background: var(--surface); }
+.pod-row .num { text-align: right; font-family: var(--mono); font-size: 13px; }
+.pod-head { padding: 8px 4px 6px; font-size: 12px; }
+.pod-head span:nth-child(n+2) { text-align: right; }
+.pod-row.drop { box-shadow: inset 3px 0 0 var(--short); }
+.pod-who { display: flex; align-items: center; gap: 10px; min-width: 0; font-weight: 550; }
+.swap { margin: 22px 0 14px; padding: 18px; border: 1px solid var(--line); background: var(--surface); display: grid; gap: 14px; justify-items: start; }
+.swap-pair { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.swap-math { display: flex; gap: 32px; margin: 0; flex-wrap: wrap; }
+.swap-math dt { font-size: 12px; color: var(--muted); }
+.swap-math dd { margin: 2px 0 0; font-family: var(--mono); font-size: 18px; font-weight: 600; }
+.quorums { margin-top: 36px; }
+.quorums-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.quorums-head .section-title { margin-bottom: 0; }
+.quorum-group { font-size: 14px; font-weight: 600; margin: 22px 0 8px; }
+.quorum-row { grid-template-columns: 26px 56px 46px minmax(0, 1fr) 70px 80px 104px; }
+.quorum-who { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); font-size: 13px; }
+.row-time.live { color: var(--action); font-weight: 600; }
+@media (max-width: 640px) {
+  .pod-row { grid-template-columns: minmax(0, 1fr) 64px 76px; gap: 8px; }
+  .quorum-row { grid-template-columns: 22px 44px 38px minmax(0, 1fr) 62px 48px; }
+  .quorum-row .d1, .quorum-who .ellipsis { display: none; }
+  .quorum-row .row-time { display: block; }
+  .quorum-row .avatar-group { display: inline-flex; }
+  .swap-math { gap: 20px; }
+}
+.latest-quorum a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }

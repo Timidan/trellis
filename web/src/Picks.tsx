@@ -1,10 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { Link, useLocation } from 'wouter'
-import { Check, Plus, ShareNetwork, MagnifyingGlass } from '@phosphor-icons/react'
+import { Link } from 'wouter'
+import { Check, Plus, MagnifyingGlass } from '@phosphor-icons/react'
 import { useApi, type SetResult, type TraderRow } from './api'
 import { Face, Notice } from './components'
 import { count, gapText, lagText, pct, setPicks, usePicks } from './format'
 import { Failure, Loading } from './Home'
+import { LatestQuorum } from './Pod'
 
 const idsParam = (ids: number[]) => [...ids].sort((a, b) => a - b).join(',')
 
@@ -59,10 +60,11 @@ export function PicksRail() {
   return (
     <aside className="rail">
       <div className="rail-head">
-        <h2>Your traders</h2>
-        <Link href="/traders" className="btn ghost small">{sample ? 'Pick yours' : 'Edit'}</Link>
+        <h2>{sample ? 'Sample pod' : 'Your pod'}</h2>
+        <Link href="/you" className="btn ghost small">Open</Link>
       </div>
-      {sample && <p className="small muted">A sample set until you pick your own. Your picks stay in this browser.</p>}
+      {sample && <p className="small muted">A sample pod until you pick your own traders. Picks stay in this browser.</p>}
+      <LatestQuorum ids={ids} />
       <SetSummary ids={ids} compact />
     </aside>
   )
@@ -97,7 +99,7 @@ export function Traders() {
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search by name or handle" aria-label="Search traders" />
         </label>
         <span className="muted small">{chosen.size} of 10 picked</span>
-        {chosen.size >= 3 && <Link href="/you" className="btn">See your traders</Link>}
+        {chosen.size >= 3 && <Link href="/you" className="btn">See your pod</Link>}
       </div>
       <ul className="pick-list">
         {rows.map(t => (
@@ -114,33 +116,6 @@ export function Traders() {
         ))}
       </ul>
       {!rows.length && <p className="muted">No trader matches “{q.trim()}”.</p>}
-      <Notice compact />
-    </div>
-  )
-}
-
-export function YourTraders({ shared }: { shared?: string }) {
-  const { ids: mine, sample } = usePicks()
-  const [, go] = useLocation()
-  const ids = shared ? shared.split(',').map(Number).filter(Number.isInteger) : mine
-  const [copied, setCopied] = useState(false)
-  const shareUrl = `${location.origin}/s/${idsParam(ids)}`
-  return (
-    <div className="page narrow">
-      <h1 className="page-title">{shared ? 'A shared set of traders' : sample ? 'Sample traders' : 'Your traders'}</h1>
-      {!shared && sample && <p className="muted">A sample set until you pick your own.</p>}
-      <SetSummary ids={ids} actions={empty => (
-        <div className="actions">
-          {shared
-            ? <button type="button" className="btn" onClick={() => { setPicks(ids); go('/you') }}>Use these as my traders</button>
-            : <Link href="/traders" className={`btn${empty ? '' : ' ghost'}`}>{sample ? 'Pick yours' : 'Change picks'}</Link>}
-          {!empty && (
-            <button type="button" className="btn ghost" onClick={() => navigator.clipboard.writeText(shareUrl).then(() => setCopied(true))}>
-              <ShareNetwork size={16} /> {copied ? 'Link copied' : 'Copy share link'}
-            </button>
-          )}
-        </div>
-      )} />
       <Notice compact />
     </div>
   )
