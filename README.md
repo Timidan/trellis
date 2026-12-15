@@ -3,6 +3,7 @@
 Trade calls from X and Telegram, timed against whoever called it first.
 
 **Live:** https://trellis.timidan.xyz
+**Demo (65 s film):** https://x.com/Timidan_x/status/2132973676026802485
 
 When one trader posts a long or short and others post the same trade later, did the later traders get a worse price? Trellis answers that for every call [Centaur](https://www.centaur.io) serves, currently about the last 90 days. It lines up each join (a later call) with the earliest call before it on the same asset and side, and compares the two entry prices.
 
