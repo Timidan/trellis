@@ -1,0 +1,4 @@
+storeDir: node_modules/.pnpm-store
+allowBuilds:
+  better-sqlite3: false
+  esbuild: false

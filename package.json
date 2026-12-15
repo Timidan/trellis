@@ -1,0 +1,21 @@
+{
+  "name": "trellis",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env.local --import tsx server/src/main.ts",
+    "test": "node --import tsx --test server/src/calls.test.ts",
+    "typecheck": "tsc --noEmit --strict --target es2023 --module nodenext --types node --skipLibCheck server/src/*.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.12",
+    "better-sqlite3": "^13.2.0",
+    "hono": "^5.0.3",
+    "tsx": "^4.23.16"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^7.0.2"
+  }
+}
