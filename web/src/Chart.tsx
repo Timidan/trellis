@@ -183,7 +183,7 @@ export function CallPlot({ call, picks }: { call: Call; picks: Set<number> }) {
             </motion.div>
           ))}
           {tip && !phone && (
-            <div className="gc-tip" style={{ left: Math.min(x(tip.lagMs) + 18, w - 260), top: Math.max(0, y(tip === first ? 0 : tip.gapPct) - 30) }}>
+            <div className="gc-tip" style={{ left: x(tip.lagMs) + 268 > w ? x(tip.lagMs) - 268 : x(tip.lagMs) + 18, top: Math.max(0, y(tip === first ? 0 : tip.gapPct) - 30) }}>
               <Face name={tip.name} src={tip.avatarUrl} size={30} />
               <div>
                 <strong>{tip.name}</strong>

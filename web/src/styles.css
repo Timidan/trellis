@@ -241,7 +241,7 @@ p { margin: 0; }
 .gc-count { font-size: clamp(3.2rem, 7vw, 6rem); font-weight: 600; line-height: 0.86; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .gc-label.better .gc-count { color: var(--muted); }
 .gc-base { position: absolute; left: 0; padding-right: 8px; background: var(--bg); font-size: 12px; line-height: 18px; color: var(--ink); pointer-events: none; }
-.gc-tip { position: absolute; z-index: 5; width: 250px; display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; background: var(--raised); border: 1px solid var(--line-strong); font-size: 13px; line-height: 1.4; pointer-events: none; }
+.gc-tip { position: absolute; z-index: 50; width: 250px; display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; background: var(--raised); border: 1px solid var(--line-strong); font-size: 13px; line-height: 1.4; pointer-events: none; }
 .gc-tip strong, .gc-tip span { display: block; }
 .gc-tip span { color: var(--muted); }
 .gc-tip .gc-gap { color: var(--ink); }
