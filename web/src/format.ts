@@ -9,7 +9,7 @@ export function lagText(ms: number) {
 }
 
 export function gapText(gap: number | null | undefined) {
-  if (gap == null) return 'Entry not priced yet'
+  if (gap == null) return 'Entry not compared'
   const v = Math.abs(gap)
   if (v < 0.005) return 'Same entry'
   return `Entry ${v < 10 ? v.toFixed(2) : v.toFixed(1)}% ${gap > 0 ? 'worse' : 'better'}`
