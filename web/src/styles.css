@@ -26,7 +26,6 @@ body {
   background: var(--bg);
   color: var(--ink);
   font: 400 15px/1.55 'Archivo Variable', system-ui, sans-serif;
-  font-stretch: 100%;
   -webkit-font-smoothing: antialiased;
 }
 a { color: inherit; text-decoration: none; }
