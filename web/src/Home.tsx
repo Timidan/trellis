@@ -3,21 +3,9 @@ import { Link } from 'wouter'
 import { useApi, type Call, type Live, type Pairs } from './api'
 import { AssetMark, Face, Side, Term } from './components'
 import { GapChart } from './Chart'
+import { AvatarGroup, TraderCard, Track } from './smooth'
 import { ago, count, day, gapText, pct, usePicks } from './format'
 import { PicksRail } from './Picks'
-
-function Track<T extends string>({ value, options, onChange, label }: {
-  value: T; options: [T, string][]; onChange: (v: T) => void; label: string
-}) {
-  return (
-    <div className="track" role="radiogroup" aria-label={label}>
-      {options.map(([v, text]) => (
-        <button key={v} type="button" role="radio" aria-checked={v === value}
-          className={v === value ? 'on' : ''} onClick={() => onChange(v)}>{text}</button>
-      ))}
-    </div>
-  )
-}
 
 export function Home() {
   const { data, error } = useApi<Live>('/api/live?limit=30')
@@ -79,13 +67,11 @@ export function CallRow({ call, picks }: { call: Call; picks: Set<number> }) {
         <Side d={call.direction} />
         <span className="row-first">
           <Face name={first.name} src={first.avatarUrl} size={22} picked={picks.has(first.traderId)} />
-          <span className="ellipsis">{first.name}</span>
+          <TraderCard id={first.traderId} name={first.name} focusable={false}><span className="ellipsis">{first.name}</span></TraderCard>
         </span>
         <span className="row-joined">
-          <span className="stack">
-            {call.joined.slice(0, 4).map(j => <Face key={j.eventId} name={j.name} src={j.avatarUrl} size={22} picked={picks.has(j.traderId)} />)}
-          </span>
-          +{call.joined.length}
+          <AvatarGroup people={call.joined} picks={picks} max={4} />
+          <span className="muted"><span className="phone-only">+</span>{call.joined.length}<span className="desk-only"> joined</span></span>
         </span>
         <span className="row-gap">{median == null ? '–' : gapText(median).replace('Entry ', '')}</span>
         <span className="row-time">{ago(call.lastJoinAt)}</span>

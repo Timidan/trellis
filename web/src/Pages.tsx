@@ -1,16 +1,15 @@
-import { useState } from 'react'
 import { Link } from 'wouter'
-import { ArrowSquareOut, ShareNetwork, XLogo } from '@phosphor-icons/react'
+import { ArrowSquareOut, XLogo } from '@phosphor-icons/react'
 import { useApi, type Call, type TraderCall, type TraderRecord } from './api'
 import { AssetMark, CallLine, CallLineVertical, Face, Notice, Platform, PostLink, Side, Term } from './components'
 import { count, gapText, lagText, pct, price, signed, stamp, usePicks } from './format'
 import { Failure, Loading } from './Home'
+import { CopyButton, TraderCard } from './smooth'
 
 export function CallPage({ id }: { id: string }) {
   const { data, error } = useApi<Call>(`/api/threads/${encodeURIComponent(id)}`,
     c => [...c.first, ...c.joined].some(m => m.sourceState === 'checking'))
   const picks = new Set(usePicks().ids)
-  const [copied, setCopied] = useState(false)
   if (error) return <Failure message={error} />
   if (!data) return <Loading />
   const c = data.data
@@ -39,9 +38,7 @@ export function CallPage({ id }: { id: string }) {
           <a className="btn" href={`https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`} target="_blank" rel="noreferrer">
             <XLogo size={16} weight="bold" /> Post on X
           </a>
-          <button type="button" className="btn ghost" onClick={() => navigator.clipboard.writeText(url).then(() => setCopied(true))}>
-            <ShareNetwork size={16} /> {copied ? 'Link copied' : 'Copy link'}
-          </button>
+          <CopyButton text={url} />
         </div>
       </article>
 
@@ -56,7 +53,7 @@ export function CallPage({ id }: { id: string }) {
               <tr key={p.eventId} className={picks.has(p.traderId) ? 'mine' : ''}>
                 <td>
                   <Link href={`/traders/${p.traderId}`} className="who">
-                    <Face name={p.name} src={p.avatarUrl} size={26} /> <span className="ellipsis">{p.name}</span>
+                    <Face name={p.name} src={p.avatarUrl} size={26} /> <TraderCard id={p.traderId} name={p.name}><span className="ellipsis">{p.name}</span></TraderCard>
                   </Link>
                 </td>
                 <td>{isFirst ? 'First' : `Joined ${lagText(p.lagMs ?? 0)}`}<span className="muted small block">{stamp(p.at)}</span></td>

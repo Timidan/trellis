@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'wouter'
 import type { Pair } from './api'
+import NumberFlow from '@number-flow/react'
 import { Face } from './components'
 import { gapText, lagText } from './format'
 
@@ -98,11 +99,11 @@ export function GapChart({ pairs, picks }: { pairs: Pair[]; picks: Set<number> }
         </svg>
       )}
       <div className="gc-label worse" style={{ bottom: height - zero + 14 }}>
-        <span className="gc-count">{worse}</span>
+        <NumberFlow className="gc-count" value={worse} />
         <span>joined at a worse entry than the first caller</span>
       </div>
       <div className="gc-label better" style={{ top: zero + 14 }}>
-        <span className="gc-count">{better}</span>
+        <NumberFlow className="gc-count" value={better} />
         <span>got a better one</span>
       </div>
       <span className="gc-base" style={{ top: zero - 9 }}>First caller's entry</span>
