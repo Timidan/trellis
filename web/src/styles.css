@@ -382,8 +382,8 @@ a.pod-row:hover { background: var(--surface); }
 .latest-quorum a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 
 /* Skip link, Centaur credit, add to pod */
-.skip { position: absolute; left: 12px; top: -48px; z-index: 30; background: var(--raised); color: var(--ink); padding: 8px 12px; border-radius: 8px; box-shadow: var(--shadow); }
-.skip:focus { top: 10px; }
+.skip { position: absolute; left: 12px; top: -48px; z-index: 30; background: var(--raised); color: var(--ink); padding: 8px 12px; border-radius: 8px; }
+.skip:focus { top: 10px; box-shadow: var(--shadow); }
 .credit { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; color: var(--muted); white-space: nowrap; }
 .credit img { height: 23px; width: auto; display: block; }
 .credit:hover { color: var(--ink); }
