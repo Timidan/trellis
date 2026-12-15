@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { Resvg } from '@resvg/resvg-js'
-import { idOf, pickedSet, ReadError, setIds, thread } from './views.js'
+import { idOf, pairs, pickedSet, ReadError, setIds, thread } from './views.js'
 
 const fonts = ['RedditSans-Medium.ttf', 'RedditSans-Bold.ttf', 'RedditMono-Medium.ttf', 'DejaVuSans.ttf']
   .map(f => fileURLToPath(new URL(`../assets/${f}`, import.meta.url)))
@@ -82,7 +82,36 @@ function setCard(input: string) {
   }
 }
 
+// The home page's default view: every priced join outside the majors, worse entries above the first caller's line.
+function homeCard() {
+  const shown = pairs().pairs.filter(p => !p.major)
+  const worse = shown.filter(p => p.gapPct > 0).length
+  const LO = -10, HI = 16, BIN = 0.5, MID = 400, ROW = 6, CX = 880
+  const rows = new Map<number, number>()
+  const dots = shown.map(p => {
+    const b = Math.floor(Math.min(HI - BIN / 2, Math.max(LO + BIN / 2, p.gapPct)) / BIN)
+    const k = rows.get(b) ?? 0
+    rows.set(b, k + 1)
+    const x = CX + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 7
+    const color = p.gapPct > 0 ? C.blue : C.dot, out = p.gapPct >= HI || p.gapPct <= LO
+    return `<circle cx="${x}" cy="${MID - (b + 0.5) * ROW}" r="2.7" ${out ? `fill="none" stroke="${color}"` : `fill="${color}"`}/>`
+  }).join('')
+  return {
+    path: '/', image: '/og/h/home.png', title: 'Trellis: who called it first',
+    description: `${worse} of ${shown.length} joins got a worse entry than the first caller. For every trade X and Telegram traders post on Centaur: who called it first, who joined later, and what joining late cost.`,
+    content: text(60, 178, 64, 'Who called it first', { weight: 700, width: 660 })
+      + text(60, 228, 30, 'Every trade X and Telegram traders post on Centaur', { color: C.muted, width: 640 })
+      + text(60, 420, 150, String(worse), { weight: 700, mono: true, width: 400 })
+      + text(64, 470, 24, `of ${shown.length} joins got a worse`, { color: C.muted, width: 400 })
+      + text(64, 502, 24, 'entry than the first caller', { color: C.muted, width: 400 })
+      + `<line x1="700" x2="1140" y1="${MID}" y2="${MID}" stroke="${C.ink}" stroke-width="2"/>${dots}`
+      + text(1140, MID - 14, 20, 'worse', { color: C.muted, mono: true, anchor: 'end' })
+      + text(1140, MID + 30, 20, 'better', { color: C.muted, mono: true, anchor: 'end' }),
+  }
+}
+
 export function card(kind: string, input: string) {
+  if (kind === 'h') return homeCard()
   if (kind === 't') return threadCard(idOf(input))
   if (kind === 's') return setCard(input)
   throw new ReadError(404, 'NOT_FOUND', 'Page not found.')
@@ -109,9 +138,9 @@ export function indexPage() {
   return readFileSync(file, 'utf8')
 }
 
-export function sharePage({ path, title, description }: Card) {
+export function sharePage({ path, title, description, image: card = `/og${path}.png` }: Card & { image?: string }) {
   const url = escape(new URL(path, origin).href)
-  const image = escape(new URL(`/og${path}.png`, origin).href)
+  const image = escape(new URL(card, origin).href)
   const tags = `<title>${escape(title)}</title>
     <link rel="canonical" href="${url}">
     <meta name="description" content="${escape(description)}">

@@ -49,6 +49,7 @@ function share(c: Context, kind: string, input: string) {
   }
 }
 
+app.get('/', c => share(c, 'h', ''))
 app.get('/t/:id', c => share(c, 't', c.req.param('id')))
 app.get('/s/:ids', c => share(c, 's', c.req.param('ids')))
 app.get('/og/:kind/:file', c => {
