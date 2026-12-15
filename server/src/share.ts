@@ -43,7 +43,7 @@ function threadCard(id: number) {
   const priced = t.joined.filter(j => j.gapPct !== null)
   const worse = priced.filter(j => (j.gapPct ?? 0) > 0.005).length
   const later = t.joined.length
-  const summary = `${first} posted the earliest ${t.symbol} ${direction.toLowerCase()} in the 24 hours before ${later} later call${later === 1 ? '' : 's'}. ${worse} of ${priced.length} got a worse entry.`
+  const summary = `${first} posted the earliest ${t.symbol} ${direction.toLowerCase()} in the 24 hours before ${later} later call${later === 1 ? '' : 's'}. ${priced.length ? `${worse} of ${priced.length} got a worse entry.` : 'None could be compared.'}`
   // Plot: time after the first call across, entry gap up (worse) and down (better), as on the call page.
   const X0 = 520, X1 = 1040, MID = 380, HALF = 130
   const m = STEPS.find(s => s >= Math.max(...priced.map(j => Math.abs(j.gapPct ?? 0)), 0.01)) ?? 100
@@ -62,7 +62,7 @@ function threadCard(id: number) {
     content: text(60, 178, 64, t.assetName, { weight: 700, width: 700 })
       + text(60, 228, 30, `${t.symbol} · ${direction}`, { color: t.direction === 1 ? C.long : C.short, weight: 700 })
       + text(60, 420, 150, String(worse), { weight: 700, mono: true, width: 400 })
-      + text(64, 470, 24, priced.length ? `of ${priced.length} priced joins got a worse` : 'No priced joins yet', { color: C.muted, width: 400 })
+      + text(64, 470, 24, priced.length ? `of ${priced.length} ${priced.length === 1 ? 'join' : 'joins'} got a worse` : 'No join was compared', { color: C.muted, width: 400 })
       + (priced.length ? text(64, 502, 24, `entry than ${first}`, { color: C.muted, width: 400 }) : '')
       + plot,
   }
