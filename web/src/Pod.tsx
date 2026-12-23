@@ -10,7 +10,7 @@ import { AvatarGroup, Track } from './smooth'
 const DAY = 86_400_000
 const idsParam = (ids: number[]) => [...ids].sort((a, b) => a - b).join(',')
 const QUORUM = '2 or more pod members opening the same asset and side within 24 hours.'
-const OUTSIDE = 'Calls that were first, out of all calls that had a first or a join. BTC, ETH and ZEC are left out: almost every call there has someone before it.'
+const OUTSIDE = 'Calls that were first, out of all calls that had a first or a join. Assets called more than once a day on average are left out, because nearly every call on them has someone before it.'
 
 export function PodPage({ shared }: { shared?: string }) {
   const mine = usePicks()

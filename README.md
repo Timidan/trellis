@@ -64,13 +64,13 @@ All reads go to `https://api.centaur.io/v2`. The server stays under 650 requests
 - The **entry gap** is `direction × (later entry ÷ first entry − 1)`, with direction +1 for a long and −1 for a short. A positive gap means the later trader got a worse price.
 - Prices are Centaur's quote at the time of each post. Calls Centaur inferred later, or that were posted after the fact, have no known entry time, so they are left out.
 - A join priced at more than twice, or less than half, the first call's price within 24 hours is left unpriced. Centaur sometimes quotes a different instrument under one asset, such as an ETF against its spot price, and those pairs would show gaps of hundreds of percent.
-- Assets called more than once a day on average (BTC, ETH and ZEC at the moment) are left out of the home page headline, because nearly every call on them has someone before it. The **All assets** switch puts them back.
+- Assets called more than once a day on average (the **majors**) are left out of the home page headline, because nearly every call on them has someone before it. The **All assets** switch puts them back.
 
 The rules live in `server/src/calls.ts`, and `server/src/calls.test.ts` checks them.
 
 ## How the pod works
 
-- **Called first** counts a trader's calls outside BTC, ETH and ZEC that started a comparison, against all their calls there that had one.
+- **Called first** counts a trader's calls outside the majors that started a comparison, against all their calls there that had one.
 - **Repeats** counts a member's timed calls that came within 24 hours of another member's call on the same asset and side.
 - **The swap** drops the member who repeats the pod most (or, if nobody repeats, the one who called first least). Candidates have at least 8 timed calls, one call in the last 30 days, at least 3 comparable calls outside the majors, and no more than twice the dropped member's timed calls (30 at least), so a busy trader can't lower the rate just by adding calls. Of the 25 who called first most often, it picks the one that leaves the fewest repeats, and only offers a swap that doesn't raise them.
 - **A quorum** forms at the first call that has another member's call on the same asset and side in the 24 hours before it. Members who call it in the next 24 hours join the same quorum.
