@@ -95,6 +95,10 @@ p { margin: 0; }
   content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 8px); z-index: 20; width: max-content; max-width: 280px;
   padding: 9px 11px; background: var(--raised); border: 1px solid var(--line-strong); border-radius: 8px; color: var(--ink); font-size: 13px; line-height: 1.45; font-weight: 400;
 }
+/* In a right-hand column, line the tooltip up with the row's right edge so it stays on screen. */
+.set-head, .pod-head { position: relative; }
+.set-head .term, .pod-head .term { position: static; }
+.set-head .term::after, .pod-head .term::after { left: auto; right: 0; }
 
 /* Layout */
 .split { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 32px; align-items: start; }
